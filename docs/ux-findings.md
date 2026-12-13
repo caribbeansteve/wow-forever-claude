@@ -7,6 +7,7 @@ Friction noticed while using Claude for WoW Forever questions during real play. 
 - **Installed to the wrong machine.** The chat was linked to the Mac while the player was on the PC. Fix: the setup skill should confirm which computer the player is on before installing.
 - **New addon didn't appear until a full client restart.** Players expect `/reload` to be enough. Fix: say "quit and relaunch" up front in setup.
 - **Quest log and professions came back empty.** Completed quests (801) worked; the logout save overwrote the in-session snapshot after the client cleared the log. Fixed in addon 0.3.1 by keeping the last good copy.
+- **Leveling routes had few arrows.** Most open-quest objectives have no sourced coordinates, so only hubs and flight points got TomTom arrows; the rest relied on quest-ID ticking. Fix: an objective-coordinates reference (data agent) and a "where am I" feed so routes can adapt.
 - **Route went stale after a turn-in.** The tooltip still said "turn in The Bearer of Bad News" after it was done. Fixed in 0.4.0: steps carry quest IDs and update themselves on turn-in.
 - **Minimap button drew over the map, not on the rim.** Hard-coded radius of 80. Fixed in 0.3.3 with LibDBIcon-style placement.
 - **Claude wrongly said new addons need a full restart.** The Warcraft Wiki says `/reload` picks up new addons; the real problem was the wrong machine. Now in the dev guide.
