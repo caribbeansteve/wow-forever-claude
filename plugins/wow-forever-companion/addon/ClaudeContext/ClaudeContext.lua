@@ -452,8 +452,10 @@ local function addStepWaypoint(i, s)
   if not (s.zone and s.x and s.y) then return false end
   local title = string.format("%d. %s", i, s.label or "")
   if TomTom and TomTom.AddWaypoint and s.mapID then
+    -- crazy = false: TomTom would otherwise aim its arrow at every new waypoint,
+    -- leaving it on the last step; pointArrow() aims it at the next open step.
     waypoints[i] = safe(TomTom.AddWaypoint, TomTom, s.mapID, s.x / 100, s.y / 100,
-      { title = title, persistent = false, from = "Claude Context" })
+      { title = title, persistent = false, crazy = false, from = "Claude Context" })
     return waypoints[i] ~= nil
   end
   local way = SlashCmdList and SlashCmdList.TOMTOM_WAY
@@ -466,6 +468,19 @@ local function removeStepWaypoint(i)
   local uid = waypoints[i]
   if uid and TomTom and TomTom.RemoveWaypoint then safe(TomTom.RemoveWaypoint, TomTom, uid) end
   waypoints[i] = nil
+end
+
+-- Aims TomTom's arrow at the first open step that has a waypoint.
+local function pointArrow()
+  local r = route()
+  if not (r and TomTom and TomTom.SetCrazyArrow) then return end
+  for i, s in ipairs(r.steps) do
+    if not stepDone(r, i) and waypoints[i] then
+      local dist = TomTom.profile and TomTom.profile.arrow and TomTom.profile.arrow.arrival or 15
+      safe(TomTom.SetCrazyArrow, TomTom, waypoints[i], dist, string.format("%d. %s", i, s.label or ""))
+      return
+    end
+  end
 end
 
 -- Adds the route's open steps as TomTom waypoints. Waypoints with a mapID are
@@ -483,6 +498,7 @@ local function addRoute(force)
     end
   end
   ClaudeContextSettings.routeLoaded = key
+  pointArrow()
   return n
 end
 
@@ -504,7 +520,7 @@ local function checkRoute()
     local i, s = nextStep(r)
     if s then
       print(string.format("|cff4fd39aClaude Context|r: next (%d/%d): %s", i, #r.steps, s.label or ""))
-      if TomTom and TomTom.SetClosestWaypoint then safe(TomTom.SetClosestWaypoint, TomTom) end
+      pointArrow()
     else
       print("|cff4fd39aClaude Context|r: route finished. Save (minimap button) so Claude can plan the next one.")
     end

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.1 (2026-12-13)
+
+- Addon: TomTom's arrow now points at the next open route step instead of the last waypoint added (waypoints are added with `crazy = false`, then the arrow is aimed explicitly, and re-aimed after each step completes).
+
 ## 0.4.0 (2026-12-13)
 
 - Skills: `wow-addon-setup` confirms the player's machine, keeps an existing route file, and explains the minimap button; `wow-quest-helper` documents writing routes and asks for a minimap-button save when the snapshot is stale.

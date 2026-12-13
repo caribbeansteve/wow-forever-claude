@@ -2,7 +2,7 @@
 ## Title: Claude Context
 ## Notes: Saves your character's quests, completed quests and professions so Claude can read them.
 ## Author: caribbeansteve
-## Version: 0.4.0
+## Version: 0.4.1
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
 ## Category: Quests
 ## AddonCompartmentFunc: ClaudeContext_OnCompartmentClick
