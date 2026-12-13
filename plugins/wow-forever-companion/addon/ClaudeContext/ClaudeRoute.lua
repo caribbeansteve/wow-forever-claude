@@ -1,3 +1,14 @@
--- Written by Claude. Replace this file and /reload to load a new route.
--- Each step: zone and x/y as TomTom expects (map percentages), a label, an optional note.
+-- Claude writes this file on the player's machine. Ship it empty: never commit a real route.
+-- Replace it and /reload to load a new route.
+--
+-- ClaudeContextRoute = {
+--   id = "unique-id",            -- change it for every new route
+--   title = "Short title",
+--   goal = "One line shown in the minimap tooltip.",
+--   steps = {
+--     { zone = "Ironforge", mapID = 1455, x = 39.4, y = 55.8,
+--       questID = 1234, action = "turnin",      -- "turnin", "pickup" or "complete"
+--       label = "NPC: what to do", note = "Optional extra line." },
+--   },
+-- }
 ClaudeContextRoute = nil

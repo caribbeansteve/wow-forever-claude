@@ -386,35 +386,143 @@ btn:SetScript("OnClick", function(_, button)
   end
 end)
 -- Route Claude writes into ClaudeRoute.lua; reloading the UI picks up a new one.
+-- A step can carry questID plus action ("turnin", "pickup" or "complete"); the addon
+-- then ticks it off by itself, drops its TomTom arrow and announces the next step.
 local function route()
   local r = ClaudeContextRoute
   if type(r) == "table" and type(r.steps) == "table" then return r end
 end
 
+local function routeKey(r) return r.id or r.title or "route" end
+
+local function doneTable(r)
+  ClaudeContextSettings.routeDone = ClaudeContextSettings.routeDone or {}
+  local key = routeKey(r)
+  ClaudeContextSettings.routeDone[key] = ClaudeContextSettings.routeDone[key] or {}
+  return ClaudeContextSettings.routeDone[key]
+end
+
+local function questTurnedIn(id)
+  if C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
+    return safe(C_QuestLog.IsQuestFlaggedCompleted, id) and true or false
+  end
+  if IsQuestFlaggedCompleted then return safe(IsQuestFlaggedCompleted, id) and true or false end
+  return false
+end
+
+-- Looks the quest up in the current log: returns inLog, isComplete.
+local function questInLog(id)
+  if C_QuestLog and C_QuestLog.GetLogIndexForQuestID then
+    local idx = safe(C_QuestLog.GetLogIndexForQuestID, id)
+    if idx then
+      local done = C_QuestLog.IsComplete and safe(C_QuestLog.IsComplete, id)
+      return true, done and true or false
+    end
+  end
+  local n = safe(GetNumQuestLogEntries) or 0
+  for i = 1, n do
+    local _, _, _, isHeader, _, isComplete, _, qid = safe(GetQuestLogTitle, i)
+    if not isHeader and qid == id then return true, isComplete == 1 end
+  end
+  return false, false
+end
+
+local function stepDone(r, i)
+  local s = r.steps[i]
+  if s.done or doneTable(r)[i] then return true end
+  local id = s.questID
+  if not id then return false end
+  local action = s.action or "turnin"
+  if action == "turnin" then return questTurnedIn(id) end
+  local inLog, complete = questInLog(id)
+  if action == "pickup" then return inLog or questTurnedIn(id) end
+  if action == "complete" then return complete or questTurnedIn(id) end
+  return false
+end
+
 local function nextStep(r)
   for i, s in ipairs(r.steps) do
-    if not s.done then return i, s end
+    if not stepDone(r, i) then return i, s end
   end
 end
 
--- Adds the route's open steps as TomTom waypoints, once per route unless forced.
+local waypoints = {}
+
+local function addStepWaypoint(i, s)
+  if not (s.zone and s.x and s.y) then return false end
+  local title = string.format("%d. %s", i, s.label or "")
+  if TomTom and TomTom.AddWaypoint and s.mapID then
+    waypoints[i] = safe(TomTom.AddWaypoint, TomTom, s.mapID, s.x / 100, s.y / 100,
+      { title = title, persistent = false, from = "Claude Context" })
+    return waypoints[i] ~= nil
+  end
+  local way = SlashCmdList and SlashCmdList.TOMTOM_WAY
+  if not way then return false end
+  safe(way, string.format("%s %.1f %.1f %s", s.zone, s.x, s.y, title))
+  return true
+end
+
+local function removeStepWaypoint(i)
+  local uid = waypoints[i]
+  if uid and TomTom and TomTom.RemoveWaypoint then safe(TomTom.RemoveWaypoint, TomTom, uid) end
+  waypoints[i] = nil
+end
+
+-- Adds the route's open steps as TomTom waypoints. Waypoints with a mapID are
+-- session-only and re-added every login; others go in once per route.
 local function addRoute(force)
   local r = route()
   if not r then return 0 end
-  local way = SlashCmdList and SlashCmdList.TOMTOM_WAY
-  if not way then return -1 end
-  local key = r.id or r.title
-  if not force and ClaudeContextSettings.routeLoaded == key then return 0 end
+  if not (TomTom or (SlashCmdList and SlashCmdList.TOMTOM_WAY)) then return -1 end
+  local key = routeKey(r)
   local n = 0
   for i, s in ipairs(r.steps) do
-    if not s.done and s.zone and s.x and s.y then
-      safe(way, string.format("%s %.1f %.1f %d. %s", s.zone, s.x, s.y, i, s.label or ""))
-      n = n + 1
+    if not stepDone(r, i) and (force or s.mapID or ClaudeContextSettings.routeLoaded ~= key) then
+      if waypoints[i] then removeStepWaypoint(i) end
+      if addStepWaypoint(i, s) then n = n + 1 end
     end
   end
   ClaudeContextSettings.routeLoaded = key
   return n
 end
+
+-- Re-checks every step; announces newly finished ones and the next step.
+local function checkRoute()
+  local r = route()
+  if not r then return end
+  local done = doneTable(r)
+  local changed = false
+  for i, s in ipairs(r.steps) do
+    if not done[i] and stepDone(r, i) then
+      done[i] = true
+      removeStepWaypoint(i)
+      changed = true
+      print(string.format("|cff4fd39aClaude Context|r: done: %s", s.label or ("step " .. i)))
+    end
+  end
+  if changed then
+    local i, s = nextStep(r)
+    if s then
+      print(string.format("|cff4fd39aClaude Context|r: next (%d/%d): %s", i, #r.steps, s.label or ""))
+      if TomTom and TomTom.SetClosestWaypoint then safe(TomTom.SetClosestWaypoint, TomTom) end
+    else
+      print("|cff4fd39aClaude Context|r: route finished. Save (minimap button) so Claude can plan the next one.")
+    end
+    if PlaySound and SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_COMPLETE then safe(PlaySound, SOUNDKIT.IG_QUEST_LIST_COMPLETE) end
+  end
+end
+
+local routeWatcher = CreateFrame("Frame")
+for _, ev in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_LOG_UPDATE" }) do
+  safe(routeWatcher.RegisterEvent, routeWatcher, ev)
+end
+local checkPending = false
+routeWatcher:SetScript("OnEvent", function()
+  if checkPending then return end
+  checkPending = true
+  -- The completed-quest flag can lag the turn-in event by a moment.
+  C_Timer.After(1, function() checkPending = false; checkRoute() end)
+end)
 
 btn:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -466,6 +574,7 @@ loader:SetScript("OnEvent", function(_, _, name)
   place()
   -- TomTom loads alongside us; give it a moment before adding waypoints.
   C_Timer.After(3, function()
+    checkRoute()
     local n = addRoute(false)
     if n > 0 then print(string.format("|cff4fd39aClaude Context|r: added %d TomTom waypoints for \"%s\".", n, route().title or "route")) end
   end)
