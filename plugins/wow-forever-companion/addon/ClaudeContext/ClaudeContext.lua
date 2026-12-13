@@ -511,6 +511,53 @@ local function questInLog(id)
   return false, false
 end
 
+-- Objectives of one quest in the log, for the tracker's progress lines.
+-- Classic leaderboard first, then C_QuestLog.GetQuestObjectives. Returns a list of
+-- { text, have, need, done } (empty if the quest isn't in the log) and inLog.
+local function questObjectives(id)
+  local out = {}
+  local n = safe(GetNumQuestLogEntries) or 0
+  for i = 1, n do
+    local _, _, _, isHeader, _, _, _, qid = safe(GetQuestLogTitle, i)
+    if not isHeader and qid == id then
+      local sel = safe(GetQuestLogSelection)
+      safe(SelectQuestLogEntry, i)
+      for j = 1, safe(GetNumQuestLeaderBoards, i) or 0 do
+        local text, _, finished = safe(GetQuestLogLeaderBoard, j, i)
+        if text then table.insert(out, { text = text, done = finished and true or false }) end
+      end
+      if sel then safe(SelectQuestLogEntry, sel) end
+      if #out > 0 then return out, true end
+      break
+    end
+  end
+  -- GetQuestObjectives can answer for quests that aren't in the log; only trust it for ones that are.
+  local inLog = questInLog(id)
+  if inLog and C_QuestLog and C_QuestLog.GetQuestObjectives then
+    local objs = safe(C_QuestLog.GetQuestObjectives, id)
+    if type(objs) == "table" then
+      for _, o in ipairs(objs) do
+        if type(o) == "table" and o.text then
+          table.insert(out, { text = o.text, have = o.numFulfilled, need = o.numRequired, done = o.finished and true or false })
+        end
+      end
+    end
+  end
+  return out, inLog
+end
+
+-- "Blood Amber: 7/15" (Classic) and "7/15 Blood Amber" (newer) both become "Blood Amber 7/15".
+local function objectiveText(o)
+  local t = o.text or ""
+  local name, have, need = t:match("^(.-):%s*(%d+)%s*/%s*(%d+)%s*$")
+  if not name then have, need, name = t:match("^(%d+)%s*/%s*(%d+)%s+(.+)$") end
+  if name and name ~= "" then return name .. " " .. have .. "/" .. need end
+  if type(o.have) == "number" and type(o.need) == "number" and o.need > 1 then
+    return t .. " " .. o.have .. "/" .. o.need
+  end
+  return t
+end
+
 -- Travel steps (kind = "teleport", "fly", "boat", "hearth", "walk") finish when the
 -- player is in s.arrive.zone (and s.arrive.subzone if given).
 local function arrived(a)
@@ -520,18 +567,52 @@ local function arrived(a)
   return safe(GetSubZoneText) == a.subzone or safe(GetMinimapZoneText) == a.subzone
 end
 
-local function stepDone(r, i)
-  local s = r.steps[i]
-  if s.done or doneTable(r)[i] then return true end
-  if s.arrive then return arrived(s.arrive) end
-  local id = s.questID
+-- Is one quest action done? Shared by single-quest steps and area-step tasks.
+local function questActionDone(id, action)
   if not id then return false end
-  local action = s.action or "turnin"
+  action = action or "turnin"
   if action == "turnin" then return questTurnedIn(id) end
   local inLog, complete = questInLog(id)
   if action == "pickup" then return inLog or questTurnedIn(id) end
   if action == "complete" then return complete or questTurnedIn(id) end
   return false
+end
+
+-- Area steps carry tasks = { {questID, action, label}, ... }. Their per-task state
+-- persists per route: routeTasks[routeKey][step] = { [task] = true, arrived = true }.
+local function taskState(r, i)
+  ClaudeContextSettings.routeTasks = ClaudeContextSettings.routeTasks or {}
+  local key = routeKey(r)
+  local byRoute = ClaudeContextSettings.routeTasks[key] or {}
+  ClaudeContextSettings.routeTasks[key] = byRoute
+  byRoute[i] = byRoute[i] or {}
+  return byRoute[i]
+end
+
+local function taskDone(r, i, j)
+  local t = r.steps[i].tasks[j]
+  if type(t) ~= "table" then return true end
+  if t.done or taskState(r, i)[j] then return true end
+  return questActionDone(t.questID, t.action)
+end
+
+local function allTasksDone(r, i)
+  for j = 1, #r.steps[i].tasks do
+    if not taskDone(r, i, j) then return false end
+  end
+  return true
+end
+
+local function stepDone(r, i)
+  local s = r.steps[i]
+  if s.done or doneTable(r)[i] then return true end
+  if type(s.tasks) == "table" then
+    -- An area step that is also a travel leg needs the arrival as well as its tasks.
+    if s.arrive and not (taskState(r, i).arrived or arrived(s.arrive)) then return false end
+    return allTasksDone(r, i)
+  end
+  if s.arrive then return arrived(s.arrive) end
+  return questActionDone(s.questID, s.action)
 end
 
 local function nextStep(r)
@@ -610,8 +691,12 @@ local trackerTitle = tracker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 trackerTitle:SetPoint("TOPLEFT", 6, -5)
 trackerTitle:SetPoint("RIGHT", -6, 0)
 trackerTitle:SetJustifyH("LEFT")
+-- Area-step tasks, one per line, between the title and the note.
+local trackerTasks = tracker:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+trackerTasks:SetPoint("TOPLEFT", trackerTitle, "BOTTOMLEFT", 0, -3)
+trackerTasks:SetPoint("RIGHT", -6, 0)
+trackerTasks:SetJustifyH("LEFT")
 local trackerNote = tracker:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-trackerNote:SetPoint("TOPLEFT", trackerTitle, "BOTTOMLEFT", 0, -3)
 trackerNote:SetPoint("RIGHT", -6, 0)
 trackerNote:SetJustifyH("LEFT")
 tracker:SetScript("OnDragStart", function(self) self:StartMoving() end)
@@ -623,6 +708,54 @@ end)
 
 local KIND = { teleport = "Teleport", fly = "Fly", boat = "Boat", hearth = "Hearth", walk = "Travel", zeppelin = "Zeppelin" }
 
+local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:0|t"
+local DIM = "|cff808080"
+
+local function taskLabel(t)
+  if t.label then return t.label end
+  local id = t.questID
+  for _, q in ipairs(questLog() or {}) do
+    if q.id == id then return q.title end
+  end
+  return "Quest " .. tostring(id or "?")
+end
+
+-- One tracker line for task j of step i: dimmed with a check when done, otherwise
+-- the objective progress (complete) or whether it's ready to hand in (turnin).
+local function taskLine(r, i, j)
+  local t = r.steps[i].tasks[j]
+  if type(t) ~= "table" then return nil end
+  local label = taskLabel(t)
+  if taskDone(r, i, j) then return DIM .. CHECK .. " " .. label .. "|r" end
+  local action = t.action or "turnin"
+  local extra = ""
+  if t.questID and action == "complete" then
+    local objs, inLog = questObjectives(t.questID)
+    if #objs > 0 then
+      local parts = {}
+      for _, o in ipairs(objs) do table.insert(parts, objectiveText(o)) end
+      extra = ": " .. table.concat(parts, ", ")
+    elseif not inLog then
+      extra = " (not in quest log)"
+    end
+  elseif t.questID and action == "turnin" then
+    local inLog, complete = questInLog(t.questID)
+    if inLog and complete then extra = " (ready to turn in)" end
+  end
+  return "- " .. label .. extra
+end
+
+local function taskLines(r, i)
+  local lines = {}
+  local s = r.steps[i]
+  if type(s.tasks) ~= "table" then return lines end
+  for j = 1, #s.tasks do
+    local line = taskLine(r, i, j)
+    if line then table.insert(lines, line) end
+  end
+  return lines
+end
+
 local function updateTracker()
   local r = route()
   local i, s
@@ -630,8 +763,16 @@ local function updateTracker()
   if not s or ClaudeContextSettings.trackerHidden then tracker:Hide(); return end
   local prefix = s.kind and KIND[s.kind] and (KIND[s.kind] .. ": ") or ""
   trackerTitle:SetText(string.format("%d/%d  %s%s", i, #r.steps, prefix, s.label or ""))
+  local lines = taskLines(r, i)
+  trackerTasks:SetText(table.concat(lines, "\n"))
   trackerNote:SetText(s.note or "")
-  tracker:SetHeight(trackerNote:GetText() ~= "" and (14 + trackerTitle:GetStringHeight() + trackerNote:GetStringHeight()) or (10 + trackerTitle:GetStringHeight()))
+  trackerNote:ClearAllPoints()
+  trackerNote:SetPoint("TOPLEFT", #lines > 0 and trackerTasks or trackerTitle, "BOTTOMLEFT", 0, #lines > 0 and -4 or -3)
+  trackerNote:SetPoint("RIGHT", -6, 0)
+  local h = 10 + trackerTitle:GetStringHeight()
+  if #lines > 0 then h = h + 3 + trackerTasks:GetStringHeight(); trackerTasks:Show() else trackerTasks:Hide() end
+  if (s.note or "") ~= "" then h = h + 4 + trackerNote:GetStringHeight() end
+  tracker:SetHeight(h)
   tracker:Show()
 end
 
@@ -650,20 +791,44 @@ local function checkRoute()
   local r = route()
   if not r then updateTracker(); return end
   local done = doneTable(r)
-  local changed = false
+  local changed, stepChanged = false, false
+  local function finish(i, s)
+    done[i] = true
+    removeStepWaypoint(i)
+    changed, stepChanged = true, true
+    print(string.format("|cff4fd39aClaude Context|r: done: %s", s.label or ("step " .. i)))
+  end
   for i, s in ipairs(r.steps) do
+    if not done[i] and type(s.tasks) == "table" then
+      -- Area step: announce each task once as it finishes, in any order.
+      local state = taskState(r, i)
+      for j, t in ipairs(s.tasks) do
+        if not state[j] and taskDone(r, i, j) then
+          state[j] = true
+          changed = true
+          print(string.format("|cff4fd39aClaude Context|r: done: %s", taskLabel(type(t) == "table" and t or {})))
+        end
+      end
+      if s.arrive and not state.arrived and arrived(s.arrive) then state.arrived = true end
+    end
     if not done[i] and stepDone(r, i) then
-      done[i] = true
-      removeStepWaypoint(i)
-      changed = true
-      print(string.format("|cff4fd39aClaude Context|r: done: %s", s.label or ("step " .. i)))
+      finish(i, s)
       -- Anything before a finished step that only gets you somewhere is done too.
+      -- A travel leg with tasks counts as arrived but still waits for its tasks.
       for j = 1, i - 1 do
-        if not done[j] and r.steps[j].kind then done[j] = true; removeStepWaypoint(j) end
+        local sj = r.steps[j]
+        if not done[j] and sj.kind then
+          if type(sj.tasks) == "table" then
+            taskState(r, j).arrived = true
+            if allTasksDone(r, j) then finish(j, sj) end
+          else
+            done[j] = true; removeStepWaypoint(j)
+          end
+        end
       end
     end
   end
-  if changed then
+  if stepChanged then
     local i, s = nextStep(r)
     if s then
       print(string.format("|cff4fd39aClaude Context|r: next (%d/%d): %s", i, #r.steps, s.label or ""))
@@ -671,6 +836,8 @@ local function checkRoute()
     else
       print("|cff4fd39aClaude Context|r: route finished. Save (minimap button) so Claude can plan the next one.")
     end
+  end
+  if changed then
     if PlaySound and SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_COMPLETE then safe(PlaySound, SOUNDKIT.IG_QUEST_LIST_COMPLETE) end
   end
   updateTracker()
@@ -712,6 +879,7 @@ btn:SetScript("OnEnter", function(self)
     if s then
       local prefix = s.kind and KIND[s.kind] and (KIND[s.kind] .. ": ") or ""
       GameTooltip:AddLine(string.format("Next (%d/%d): %s%s", i, #r.steps, prefix, s.label or ""), 1, 0.82, 0, true)
+      for _, line in ipairs(taskLines(r, i)) do GameTooltip:AddLine(line, 1, 1, 1, true) end
       if s.note then GameTooltip:AddLine(s.note, 0.8, 0.8, 0.8, true) end
     end
     GameTooltip:AddLine(" ")

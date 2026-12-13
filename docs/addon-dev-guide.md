@@ -31,5 +31,6 @@ Rules for changing the Claude Context addon. Sources: Warcraft Wiki's [TOC forma
 
 - Syntax: Lua 5.1 (`lupa.lua51`, `loadstring`), not 5.4.
 - Parser: `python3 -m unittest discover -s tests`.
+- Route and tracker logic: `python3 tests/lua/run_tests.py` (needs `pip install lupa`) runs the addon against stubbed WoW APIs. Add a case there when you change routes or the tracker; extend `tests/lua/wow_stubs.lua` for new APIs.
 - In game: `/cc` prints counts; left-click the minimap button to save and reload; then read `WTF/Account/<acct>/<realm-id>/<Character>/SavedVariables/ClaudeContext.lua`. The realm folder can be a number (`91`), not a name.
 - Record anything surprising in `docs/ux-findings.md`.

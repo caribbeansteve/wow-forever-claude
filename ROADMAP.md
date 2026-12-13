@@ -9,6 +9,7 @@
 - [x] Reputation standings (Timbermaw, Cenarion Circle and the like gate quests). Shipped in addon 0.3.0.
 - [x] Quest items in bags, so "do I still need this?" has an answer. Shipped in addon 0.3.0.
 - [ ] Optional snapshot on zone change.
+- [x] Area route steps: several quest tasks per step with live objective progress in the tracker. Shipped in addon 0.6.0.
 - [x] Talent summary (tab names and points spent). Shipped in addon 0.3.0.
 
 ## Skills

@@ -6,9 +6,24 @@
 --   title = "Short title",
 --   goal = "One line shown in the minimap tooltip.",
 --   steps = {
+--     -- Quest step: one quest action.
 --     { zone = "Ironforge", mapID = 1455, x = 39.4, y = 55.8,
 --       questID = 1234, action = "turnin",      -- "turnin", "pickup" or "complete"
 --       label = "NPC: what to do", note = "Optional extra line." },
+--     -- Travel step: done on arrival.
+--     { kind = "fly",                           -- "teleport", "fly", "boat", "zeppelin", "hearth", "walk"
+--       label = "Destination", note = "Exact action",
+--       arrive = { zone = "Zone", subzone = "Subzone" } },
+--     -- Area step: several quest tasks in one place; done when every task is done.
+--     -- The tracker lists each task with its objective progress.
+--     { zone = "Felwood", mapID = 1448, x = 50.0, y = 30.0,
+--       label = "Area: what to do here", note = "Optional extra line.",
+--       tasks = {
+--         { questID = 1234, action = "complete", label = "Kill/collect quest" },
+--         { questID = 5678, action = "turnin",   label = "Hand in to NPC" },
+--       } },
+--     -- A travel step can carry tasks too (kill on the way); it then needs the
+--     -- arrival and every task.
 --   },
 -- }
 ClaudeContextRoute = nil

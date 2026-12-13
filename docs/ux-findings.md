@@ -4,6 +4,7 @@ Friction noticed while using Claude for WoW Forever questions during real play. 
 
 ## 2026-12-13 first real snapshot (level 54 mage, Windows PC)
 
+- **Routes were strictly one stop at a time.** Efficient questing overlaps objectives (kill mobs on the way to an NPC, do three kill/collect quests in one loop), but each step held one quest action. Fixed in 0.6.0 with area steps: several tasks per step with live objective progress in the tracker.
 - **Installed to the wrong machine.** The chat was linked to the Mac while the player was on the PC. Fix: the setup skill should confirm which computer the player is on before installing.
 - **New addon didn't appear until a full client restart.** Players expect `/reload` to be enough. Fix: say "quit and relaunch" up front in setup.
 - **Quest log and professions came back empty.** Completed quests (801) worked; the logout save overwrote the in-session snapshot after the client cleared the log. Fixed in addon 0.3.1 by keeping the last good copy.

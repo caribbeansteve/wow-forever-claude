@@ -1,0 +1,1 @@
+Addon tests: `pip install lupa && python3 tests/lua/run_tests.py` runs `ClaudeContext.lua` under Lua 5.1 against the WoW API stubs in `wow_stubs.lua` and checks route steps, tracker text and chat announcements.

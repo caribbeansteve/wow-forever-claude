@@ -80,8 +80,14 @@ When the player wants directions for several stops (turn-ins, a quest hub sweep,
    - `pickup`: done when the quest is in the log (or already completed).
    - `complete`: done when its objectives are finished.
    The addon ticks steps off by itself on turn-in or accept, removes the TomTom arrow, and prints the next step. Steps without a quest stay until the route is replaced.
-6. Take quest IDs from the snapshot's `quests` and from the source you looked them up in; don't guess IDs.
-7. Steps the addon can't detect (talk to an NPC, discover a flight path) stay open until the player types `/cc skip`. Keep them rare.
-8. Tell the player to `/reload`. If an older route's arrows are still in TomTom, suggest `/way reset all` first. The current step shows in an on-screen tracker under the minimap (`/cc tracker` hides it).
+6. Overlap objectives that share an area instead of sending the player back and forth one quest at a time. Use area steps: a step with `tasks = { { questID = ..., action = "complete" | "turnin" | "pickup", label = "..." }, ... }` plus the usual `zone`, `mapID`, `x`, `y`, `label` and `note`. Tasks use the same `action` rules as quest steps; the step is done when every task is done, in any order.
+   - Group kill and collect quests whose mobs or items are in the same area into one area step (three kill/collect quests in one loop), with the step's coordinates at the middle of that area and a `note` giving the loop order if a source supports it.
+   - Put kill/collect tasks that can be done on the way into the travel leg: give the travel step (`kind` and `arrive`) its own `tasks`. It then needs the arrival and its tasks, so only add tasks whose mobs are really along the path.
+   - Keep turn-ins and pickups as tasks of the area step where the NPC stands, not of the step where the objectives were done.
+   - Keep single-quest steps for lone stops; mixing them with area steps is fine.
+   The tracker lists each task on its own line with its objective progress ("Blood Amber 7/15"), and the addon announces each task and the step as they finish.
+7. Take quest IDs from the snapshot's `quests` and from the source you looked them up in; don't guess IDs.
+8. Steps the addon can't detect (talk to an NPC, discover a flight path) stay open until the player types `/cc skip`. Keep them rare.
+9. Tell the player to `/reload`. If an older route's arrows are still in TomTom, suggest `/way reset all` first. The current step shows in an on-screen tracker under the minimap (`/cc tracker` hides it).
 
 Common classic `mapID`s: Elwynn Forest 1429, Stormwind City 1453, Ironforge 1455, Dun Morogh 1426, Burning Steppes 1428, Searing Gorge 1427, Redridge Mountains 1433, Blasted Lands 1419, Swamp of Sorrows 1435, Western Plaguelands 1422, Eastern Plaguelands 1423, The Hinterlands 1425, Tanaris 1446, Un'Goro Crater 1449, Felwood 1448, Feralas 1444, Winterspring 1452, Azshara 1447. For anything else, omit `mapID` and the addon falls back to TomTom's `/way` zone-name lookup.
