@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Addon 0.4.0: routes track themselves. Steps carry `questID` and `action` (`turnin`, `pickup`, `complete`); on turn-in, accept or quest-log change the addon ticks the step off, removes its TomTom arrow, prints the next step and plays a sound. Progress persists per route. Steps with `mapID` use TomTom's API directly (session waypoints that can be removed).
 - Addon 0.3.3: routes from Claude. `ClaudeRoute.lua` holds a goal and ordered steps; on load the addon adds them as TomTom waypoints (once per route, `/cc route` to re-add). The minimap tooltip shows the goal and next step.
 - Addon 0.3.3: minimap button sits on the rim (radius from the minimap's size, square-minimap aware); AddOn Compartment entry, list icon and category in the TOC.
 - `docs/addon-dev-guide.md`: TOC, SavedVariables and API rules for Forever addon work.

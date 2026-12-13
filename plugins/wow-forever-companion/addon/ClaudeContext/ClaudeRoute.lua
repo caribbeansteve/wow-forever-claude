@@ -1,3 +1,31 @@
 -- Written by Claude. Replace this file and /reload to load a new route.
--- Each step: zone and x/y as TomTom expects (map percentages), a label, an optional note.
-ClaudeContextRoute = nil
+-- Step fields: zone + mapID + x/y (map percentages) for TomTom, label, note,
+-- and questID + action ("turnin", "pickup", "complete") so the addon ticks it off by itself.
+ClaudeContextRoute = {
+  id = "brd-turnins-2026-12-13b",
+  title = "BRD turn-ins",
+  goal = "Hand in everything from the first BRD run and pick up the follow-ups for run two.",
+  steps = {
+    { zone = "Ironforge", mapID = 1455, x = 39.4, y = 55.8, questID = 4361, action = "turnin",
+      label = "King Magni: turn in The Bearer of Bad News",
+      note = "Teleport: Ironforge." },
+    { zone = "Ironforge", mapID = 1455, x = 39.4, y = 55.8, questID = 4362, action = "pickup",
+      label = "King Magni: take The Fate of the Kingdom",
+      note = "Next part of Kharan's chain, back into BRD for the Emperor and Princess Moira." },
+    { zone = "Dun Morogh", mapID = 1426, x = 46.8, y = 52.4, questID = 4126, action = "turnin",
+      label = "Ragnar Thunderbrew: turn in Hurley Blackbreath",
+      note = "Kharanos. Then ride back to Ironforge and fly to Morgan's Vigil." },
+    { zone = "Burning Steppes", mapID = 1428, x = 84.6, y = 68.8, questID = 4224, action = "turnin",
+      label = "Marshal Maxwell: turn in The True Masters" },
+    { zone = "Burning Steppes", mapID = 1428, x = 84.6, y = 68.8, questID = 4241, action = "pickup",
+      label = "Marshal Maxwell: take Marshal Windsor",
+      note = "Opens the Jail Break chain inside BRD." },
+    { zone = "Burning Steppes", mapID = 1428, x = 85.4, y = 70.0, questID = 4262, action = "turnin",
+      label = "Jalinda Sprig: turn in Overmaster Pyron" },
+    { zone = "Burning Steppes", mapID = 1428, x = 85.4, y = 70.0, questID = 4263, action = "pickup",
+      label = "Jalinda Sprig: take Incendius!" },
+    { zone = "Burning Steppes", mapID = 1428, x = 65.2, y = 23.8, questID = 4123, action = "turnin",
+      label = "Maxwort Uberglint: turn in The Heart of the Mountain",
+      note = "Flame Crest. Yuka Screwspigot (Ribbly) is next to him." },
+  },
+}
