@@ -16,7 +16,7 @@ Answer WoW Forever questions from the player's actual state, not from guesses. T
    - If several characters have the file, pick the one the player names, else the most recently modified.
 2. Get access to the file with whatever local file tools the session has (a connected folder, a device bridge, or a file the player attaches). Request only the `_forever_/WTF` folder, never the whole drive.
 3. Read it. It is a Lua table assignment `ClaudeContextDB = { ... }`. For large files run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/wow-quest-helper/references/parse_snapshot.py <file>` to get JSON.
-4. Check `savedAt`. The game only writes SavedVariables on `/reload` or logout. If the snapshot is more than an hour old, or the player says they've progressed since, ask them to type `/reload` and then re-read.
+4. Check `savedAt`. The game only writes SavedVariables on `/reload` or logout. If the snapshot is older than the player's question implies (they mention progress since), ask them to left-click the Claude Context minimap button (or `/cc sync`) and then re-read. Don't ask mid-fight.
 5. If the file is missing, the addon is not installed or has never been reloaded. Run the `wow-addon-setup` skill or ask the player to `/reload` once.
 
 ## 2. What the snapshot contains
@@ -65,3 +65,20 @@ Pick the rung from how the player asks, and go one rung further only when they a
 3. **Full steps**: "walk me through", "step by step", "how do I finish", or a second ask after a location. Every step, including objective versus turn-in location.
 
 With no signal, answer at the location rung.
+
+## 6. Send a route into the game
+
+When the player wants directions for several stops (turn-ins, a quest hub sweep, dungeon prep), write a route instead of a list:
+
+1. Write `<install>/_forever_/Interface/AddOns/ClaudeContext/ClaudeRoute.lua` on the player's machine using the format in the template comment. Never write routes into the plugin's own copy.
+2. Give the route a new `id` every time; progress is tracked per `id`.
+3. For each step set `zone`, `mapID`, `x`, `y` (map percentages from a source), a short `label` ("NPC: what to do") and an optional `note`. Order steps by travel: teleports and flight paths first, finish where the next activity starts.
+4. Give every quest step `questID` and `action`:
+   - `turnin`: done when the quest is flagged completed.
+   - `pickup`: done when the quest is in the log (or already completed).
+   - `complete`: done when its objectives are finished.
+   The addon ticks steps off by itself on turn-in or accept, removes the TomTom arrow, and prints the next step. Steps without a quest stay until the route is replaced.
+5. Take quest IDs from the snapshot's `quests` and from the source you looked them up in; don't guess IDs.
+6. Tell the player to `/reload`. If an older route's arrows are still in TomTom, suggest `/way reset all` first.
+
+Common classic `mapID`s: Elwynn Forest 1429, Stormwind City 1453, Ironforge 1455, Dun Morogh 1426, Burning Steppes 1428, Searing Gorge 1427, Redridge Mountains 1433, Blasted Lands 1419, Swamp of Sorrows 1435, Western Plaguelands 1422, Eastern Plaguelands 1423, The Hinterlands 1425, Tanaris 1446, Un'Goro Crater 1449, Felwood 1448, Feralas 1444, Winterspring 1452, Azshara 1447. For anything else, omit `mapID` and the addon falls back to TomTom's `/way` zone-name lookup.

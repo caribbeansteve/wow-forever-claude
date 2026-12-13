@@ -14,7 +14,7 @@ A Claude plugin marketplace with one plugin, `wow-forever-companion`, for World 
 ## Rules
 
 - Read `docs/addon-dev-guide.md` before changing the addon.
-
+- Keep player data out of the repo. Routes, snapshots, character and account names, install paths and play-session specifics stay on the player's machine. `ClaudeRoute.lua` is committed only as the empty template. UX findings describe the problem in general terms (class and level are fine; names are not).
 - Addon: read-only use of the WoW API, no network, no automation, wrap every API call in `safe()`. Forever may lack retail APIs.
 - Data: every quest fact in reference files needs a source URL and a note on whether it is Forever-confirmed or Classic-only. Never invent givers, coordinates or rewards.
 - Keep `CHANGELOG.md` current under `## Unreleased`.

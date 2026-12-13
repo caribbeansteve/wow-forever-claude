@@ -46,10 +46,17 @@ Download `ClaudeContext-vX.Y.Z.zip` from [Releases](https://github.com/caribbean
 
 ## In game
 
-| Command | What it does |
+| Control | What it does |
 |---|---|
-| `/cc` or `/claude` | Takes a snapshot now and prints what it captured |
-| `/reload` or log out | Writes the snapshot to disk. Do this before asking Claude. |
+| Minimap button, left-click (or `/cc sync`) | Saves your character for Claude and reloads the UI so it's written to disk |
+| Minimap button, right-click (or `/cc`) | Shows what's captured |
+| Minimap button, hover | Shows Claude's current goal and your next step |
+| `/cc route` | Re-adds the current route's TomTom arrows |
+| `/cc button` | Hides or shows the minimap button |
+
+### Routes
+
+Ask Claude for a route ("route me to turn all of this in") and it writes the stops into the addon. After `/reload` they appear as numbered TomTom arrows, and each step ticks itself off when you turn in or pick up its quest, then tells you the next one.
 
 The addon only reads game state through the normal WoW API and writes one SavedVariables file. It makes no network calls and automates nothing.
 
@@ -57,9 +64,9 @@ The addon only reads game state through the normal WoW API and writes one SavedV
 
 | Part | Purpose |
 |---|---|
-| **Claude Context** addon | Saves level, XP, zone, position, quest log with objectives, completed quest IDs and professions |
+| **Claude Context** addon | Saves level, XP, zone, position, quest log, completed quests, professions, reputation, quest items and talents; shows Claude's routes in TomTom |
 | `wow-addon-setup` skill | Installs or updates the addon |
-| `wow-quest-helper` skill | Reads the snapshot and answers quest, dungeon, leveling and profession questions |
+| `wow-quest-helper` skill | Reads the snapshot, answers quest, dungeon, leveling and profession questions, and writes in-game routes |
 | `parse_snapshot.py` | Turns the SavedVariables file into JSON |
 
 ## Limits
