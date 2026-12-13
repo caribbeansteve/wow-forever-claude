@@ -252,6 +252,62 @@ local function talents()
   return { tabs = out, unspent = unspent }
 end
 
+-- Travel options: teleport/portal spells from the spellbook, hearthstone, and the
+-- flight paths this character knows (recorded whenever a flight map is opened).
+local function travelSpells()
+  local out = {}
+  local tabs = safe(GetNumSpellTabs) or 0
+  local book = BOOKTYPE_SPELL or "spell"
+  for t = 1, tabs do
+    local _, _, offset, num = safe(GetSpellTabInfo, t)
+    if offset and num then
+      for i = offset + 1, offset + num do
+        local name = safe(GetSpellBookItemName, i, book) or safe(GetSpellName, i, book)
+        if type(name) == "string" and (name:find("^Teleport") or name:find("^Portal") or name == "Astral Recall") then
+          table.insert(out, name)
+        end
+      end
+    end
+  end
+  return out
+end
+
+local HEARTHSTONE = 6948
+
+local function hearthCooldown()
+  local getCd = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+  local start, dur = safe(getCd, HEARTHSTONE)
+  if type(start) == "number" and start > 0 and type(dur) == "number" then
+    return math.max(0, math.floor(start + dur - GetTime()))
+  end
+  return 0
+end
+
+local function recordFlightPaths()
+  local n = safe(NumTaxiNodes) or 0
+  if n == 0 then return end
+  ClaudeContextSettings.flightPaths = ClaudeContextSettings.flightPaths or {}
+  for i = 1, n do
+    local name = safe(TaxiNodeName, i)
+    local kind = safe(TaxiNodeGetType, i)
+    if name and (kind == "CURRENT" or kind == "REACHABLE") then
+      ClaudeContextSettings.flightPaths[name] = true
+    end
+  end
+end
+
+local function travel()
+  local fps = {}
+  for name in pairs((ClaudeContextSettings and ClaudeContextSettings.flightPaths) or {}) do table.insert(fps, name) end
+  table.sort(fps)
+  return {
+    spells = travelSpells(),
+    hearth = safe(GetBindLocation),
+    hearthCooldown = hearthCooldown(),
+    flightPaths = fps,
+  }
+end
+
 local KEEP = { "quests", "skills", "reputation", "bagItems" }
 
 local function snapshot(reason)
@@ -281,6 +337,7 @@ local function snapshot(reason)
     -- Forever drops that section instead of the whole snapshot.
     bagItems = safe(bagItems) or {},
     talents = safe(talents),
+    travel = safe(travel),
   }
   local rep, collapsed = safe(reputation)
   ClaudeContextDB.reputation = rep or {}
@@ -427,9 +484,19 @@ local function questInLog(id)
   return false, false
 end
 
+-- Travel steps (kind = "teleport", "fly", "boat", "hearth", "walk") finish when the
+-- player is in s.arrive.zone (and s.arrive.subzone if given).
+local function arrived(a)
+  if type(a) ~= "table" or not a.zone then return false end
+  if safe(GetRealZoneText) ~= a.zone then return false end
+  if not a.subzone then return true end
+  return safe(GetSubZoneText) == a.subzone or safe(GetMinimapZoneText) == a.subzone
+end
+
 local function stepDone(r, i)
   local s = r.steps[i]
   if s.done or doneTable(r)[i] then return true end
+  if s.arrive then return arrived(s.arrive) end
   local id = s.questID
   if not id then return false end
   local action = s.action or "turnin"
@@ -502,10 +569,59 @@ local function addRoute(force)
   return n
 end
 
+-- On-screen tracker: the current step's instruction under the minimap.
+local tracker = CreateFrame("Frame", "ClaudeContextTracker", UIParent)
+tracker:SetSize(240, 44)
+tracker:SetMovable(true)
+tracker:EnableMouse(true)
+tracker:RegisterForDrag("LeftButton")
+tracker:SetClampedToScreen(true)
+local trackerBg = tracker:CreateTexture(nil, "BACKGROUND")
+trackerBg:SetAllPoints()
+trackerBg:SetColorTexture(0, 0, 0, 0.45)
+local trackerTitle = tracker:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+trackerTitle:SetPoint("TOPLEFT", 6, -5)
+trackerTitle:SetPoint("RIGHT", -6, 0)
+trackerTitle:SetJustifyH("LEFT")
+local trackerNote = tracker:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+trackerNote:SetPoint("TOPLEFT", trackerTitle, "BOTTOMLEFT", 0, -3)
+trackerNote:SetPoint("RIGHT", -6, 0)
+trackerNote:SetJustifyH("LEFT")
+tracker:SetScript("OnDragStart", function(self) self:StartMoving() end)
+tracker:SetScript("OnDragStop", function(self)
+  self:StopMovingOrSizing()
+  local point, _, rel, x, y = self:GetPoint()
+  ClaudeContextSettings.trackerPos = { point, rel, x, y }
+end)
+
+local KIND = { teleport = "Teleport", fly = "Fly", boat = "Boat", hearth = "Hearth", walk = "Travel", zeppelin = "Zeppelin" }
+
+local function updateTracker()
+  local r = route()
+  local i, s
+  if r then i, s = nextStep(r) end
+  if not s or ClaudeContextSettings.trackerHidden then tracker:Hide(); return end
+  local prefix = s.kind and KIND[s.kind] and (KIND[s.kind] .. ": ") or ""
+  trackerTitle:SetText(string.format("%d/%d  %s%s", i, #r.steps, prefix, s.label or ""))
+  trackerNote:SetText(s.note or "")
+  tracker:SetHeight(trackerNote:GetText() ~= "" and (14 + trackerTitle:GetStringHeight() + trackerNote:GetStringHeight()) or (10 + trackerTitle:GetStringHeight()))
+  tracker:Show()
+end
+
+local function placeTracker()
+  tracker:ClearAllPoints()
+  local p = ClaudeContextSettings.trackerPos
+  if type(p) == "table" and p[1] then
+    tracker:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0)
+  else
+    tracker:SetPoint("TOPRIGHT", Minimap, "BOTTOMRIGHT", 0, -28)
+  end
+end
+
 -- Re-checks every step; announces newly finished ones and the next step.
 local function checkRoute()
   local r = route()
-  if not r then return end
+  if not r then updateTracker(); return end
   local done = doneTable(r)
   local changed = false
   for i, s in ipairs(r.steps) do
@@ -514,6 +630,10 @@ local function checkRoute()
       removeStepWaypoint(i)
       changed = true
       print(string.format("|cff4fd39aClaude Context|r: done: %s", s.label or ("step " .. i)))
+      -- Anything before a finished step that only gets you somewhere is done too.
+      for j = 1, i - 1 do
+        if not done[j] and r.steps[j].kind then done[j] = true; removeStepWaypoint(j) end
+      end
     end
   end
   if changed then
@@ -526,14 +646,29 @@ local function checkRoute()
     end
     if PlaySound and SOUNDKIT and SOUNDKIT.IG_QUEST_LIST_COMPLETE then safe(PlaySound, SOUNDKIT.IG_QUEST_LIST_COMPLETE) end
   end
+  updateTracker()
+end
+
+-- Marks the current step done by hand (for steps the addon can't detect).
+local function skipStep()
+  local r = route()
+  if not r then return end
+  local i = nextStep(r)
+  if i then doneTable(r)[i] = true; removeStepWaypoint(i) end
+  checkRoute()
+  pointArrow()
+  local j, s = nextStep(r)
+  if s then print(string.format("|cff4fd39aClaude Context|r: next (%d/%d): %s", j, #r.steps, s.label or "")) end
 end
 
 local routeWatcher = CreateFrame("Frame")
-for _, ev in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_LOG_UPDATE" }) do
+for _, ev in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_LOG_UPDATE",
+                      "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS", "TAXIMAP_OPENED" }) do
   safe(routeWatcher.RegisterEvent, routeWatcher, ev)
 end
 local checkPending = false
-routeWatcher:SetScript("OnEvent", function()
+routeWatcher:SetScript("OnEvent", function(_, event)
+  if event == "TAXIMAP_OPENED" then recordFlightPaths(); return end
   if checkPending then return end
   checkPending = true
   -- The completed-quest flag can lag the turn-in event by a moment.
@@ -548,7 +683,8 @@ btn:SetScript("OnEnter", function(self)
     if r.goal then GameTooltip:AddLine("Goal: " .. r.goal, 0.31, 0.83, 0.6, true) end
     local i, s = nextStep(r)
     if s then
-      GameTooltip:AddLine(string.format("Next (%d/%d): %s", i, #r.steps, s.label or ""), 1, 0.82, 0, true)
+      local prefix = s.kind and KIND[s.kind] and (KIND[s.kind] .. ": ") or ""
+      GameTooltip:AddLine(string.format("Next (%d/%d): %s%s", i, #r.steps, prefix, s.label or ""), 1, 0.82, 0, true)
       if s.note then GameTooltip:AddLine(s.note, 0.8, 0.8, 0.8, true) end
     end
     GameTooltip:AddLine(" ")
@@ -588,6 +724,7 @@ loader:SetScript("OnEvent", function(_, _, name)
   ClaudeContextSettings = ClaudeContextSettings or {}
   if ClaudeContextSettings.hidden then btn:Hide() else btn:Show() end
   place()
+  placeTracker()
   -- TomTom loads alongside us; give it a moment before adding waypoints.
   C_Timer.After(3, function()
     checkRoute()
@@ -607,6 +744,11 @@ SlashCmdList.CLAUDECONTEXT = function(msg)
     if n < 0 then print("|cff4fd39aClaude Context|r: TomTom isn't loaded.")
     elseif n == 0 then print("|cff4fd39aClaude Context|r: no route from Claude yet.")
     else print(string.format("|cff4fd39aClaude Context|r: added %d TomTom waypoints.", n)) end
+  elseif msg == "skip" then
+    skipStep()
+  elseif msg == "tracker" then
+    ClaudeContextSettings.trackerHidden = not ClaudeContextSettings.trackerHidden
+    updateTracker()
   elseif msg == "button" then
     ClaudeContextSettings.hidden = not ClaudeContextSettings.hidden
     if ClaudeContextSettings.hidden then btn:Hide() else btn:Show() end

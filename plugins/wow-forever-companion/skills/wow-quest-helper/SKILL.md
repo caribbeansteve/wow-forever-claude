@@ -29,6 +29,7 @@ Answer WoW Forever questions from the player's actual state, not from guesses. T
 - `reputation` (addon 0.3.0+): factions with `name`, `id`, `group` (log header), `standing` (label such as "Friendly"), `standingID` (1 Hated to 8 Exalted), `current` and `max` (progress within the current standing)
 - `collapsedHeaders`: reputation headers the player had collapsed. Factions under them are missing from `reputation`; if a faction you need is absent and its header is listed here, ask the player to expand it in the Reputation pane and `/reload`.
 - `bagItems` (0.3.0+): quest items and quest-starting items in the bags, with `id`, `name`, `count`, and `startsQuest` (quest ID) plus `questActive` for items that start a quest
+- `travel` (addon 0.5.0+): `spells` (teleport/portal spells), `hearth`, `hearthCooldown` (seconds), `flightPaths` (names the character can fly to, recorded whenever a flight map was opened).
 - `talents` (0.3.0+, may be absent): `tabs` (`name`, `points`) and `unspent`
 - `addonVersion`, `savedAt`, `reason`. Fields marked 0.3.0+ are missing from older snapshots; if you need one, have the player run the `wow-addon-setup` skill to update the addon.
 
@@ -73,12 +74,14 @@ When the player wants directions for several stops (turn-ins, a quest hub sweep,
 1. Write `<install>/_forever_/Interface/AddOns/ClaudeContext/ClaudeRoute.lua` on the player's machine using the format in the template comment. Never write routes into the plugin's own copy.
 2. Give the route a new `id` every time; progress is tracked per `id`.
 3. For each step set `zone`, `mapID`, `x`, `y` (map percentages from a source), a short `label` ("NPC: what to do") and an optional `note`. Order steps by travel: teleports and flight paths first, finish where the next activity starts.
-4. Give every quest step `questID` and `action`:
+4. Plan travel as its own steps, using `travel` from the snapshot (`spells` for teleports and portals, `hearth` and `hearthCooldown` in seconds, `flightPaths` the character knows). Only route through flight paths in that list; if it's empty, ask the player to open any flight master's map once and save. Give each travel step `kind` (`teleport`, `fly`, `boat`, `zeppelin`, `hearth`, `walk`), a `label` naming the destination, a `note` with the exact action ("Cast Teleport: Darnassus", "Vesprystus by the dock"), coordinates of the flight master or dock if sourced, and `arrive = { zone = "...", subzone = "..." }`. The step ticks off when the player arrives, and any travel steps before a finished step tick off too.
+5. Give every quest step `questID` and `action`:
    - `turnin`: done when the quest is flagged completed.
    - `pickup`: done when the quest is in the log (or already completed).
    - `complete`: done when its objectives are finished.
    The addon ticks steps off by itself on turn-in or accept, removes the TomTom arrow, and prints the next step. Steps without a quest stay until the route is replaced.
-5. Take quest IDs from the snapshot's `quests` and from the source you looked them up in; don't guess IDs.
-6. Tell the player to `/reload`. If an older route's arrows are still in TomTom, suggest `/way reset all` first.
+6. Take quest IDs from the snapshot's `quests` and from the source you looked them up in; don't guess IDs.
+7. Steps the addon can't detect (talk to an NPC, discover a flight path) stay open until the player types `/cc skip`. Keep them rare.
+8. Tell the player to `/reload`. If an older route's arrows are still in TomTom, suggest `/way reset all` first. The current step shows in an on-screen tracker under the minimap (`/cc tracker` hides it).
 
 Common classic `mapID`s: Elwynn Forest 1429, Stormwind City 1453, Ironforge 1455, Dun Morogh 1426, Burning Steppes 1428, Searing Gorge 1427, Redridge Mountains 1433, Blasted Lands 1419, Swamp of Sorrows 1435, Western Plaguelands 1422, Eastern Plaguelands 1423, The Hinterlands 1425, Tanaris 1446, Un'Goro Crater 1449, Felwood 1448, Feralas 1444, Winterspring 1452, Azshara 1447. For anything else, omit `mapID` and the addon falls back to TomTom's `/way` zone-name lookup.

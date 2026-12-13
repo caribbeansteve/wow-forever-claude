@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.5.0 (2026-12-13)
+
+- Addon: travel steps. Route steps can be `kind = "teleport" | "fly" | "boat" | "zeppelin" | "hearth" | "walk"` with `arrive = { zone, subzone }`; they tick off on arrival, and earlier travel steps tick off when a later step finishes.
+- Addon: on-screen tracker under the minimap with the current step's instruction (drag to move, `/cc tracker` to hide). `/cc skip` finishes a step the addon can't detect.
+- Addon: snapshot `travel` section with teleport/portal spells, hearth location and cooldown, and known flight paths (recorded whenever a flight map opens).
+- `wow-quest-helper`: plans travel from the snapshot's real options.
+
 ## 0.4.1 (2026-12-13)
 
 - Addon: TomTom's arrow now points at the next open route step instead of the last waypoint added (waypoints are added with `crazy = false`, then the arrow is aimed explicitly, and re-aimed after each step completes).

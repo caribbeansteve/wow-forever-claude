@@ -52,11 +52,13 @@ Download `ClaudeContext-vX.Y.Z.zip` from [Releases](https://github.com/caribbean
 | Minimap button, right-click (or `/cc`) | Shows what's captured |
 | Minimap button, hover | Shows Claude's current goal and your next step |
 | `/cc route` | Re-adds the current route's TomTom arrows |
+| `/cc skip` | Marks the current route step done |
+| `/cc tracker` | Hides or shows the on-screen route tracker |
 | `/cc button` | Hides or shows the minimap button |
 
 ### Routes
 
-Ask Claude for a route ("route me to turn all of this in") and it writes the stops into the addon. After `/reload` they appear as numbered TomTom arrows, and each step ticks itself off when you turn in or pick up its quest, then tells you the next one.
+Ask Claude for a route ("route me to turn all of this in") and it writes the stops into the addon. After `/reload` they appear as numbered TomTom arrows, and each step ticks itself off when you turn in or pick up its quest, then tells you the next one. Travel is part of the route: teleports, flights and boats are their own steps that tick off when you arrive, and an on-screen tracker under the minimap shows what to do now.
 
 The addon only reads game state through the normal WoW API and writes one SavedVariables file. It makes no network calls and automates nothing.
 
