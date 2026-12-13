@@ -1,0 +1,23 @@
+name: Release addon
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zip the addon
+        run: |
+          cd plugins/wow-forever-companion/addon
+          zip -r "$GITHUB_WORKSPACE/ClaudeContext-${GITHUB_REF_NAME}.zip" ClaudeContext
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ClaudeContext-${{ github.ref_name }}.zip
+          generate_release_notes: true

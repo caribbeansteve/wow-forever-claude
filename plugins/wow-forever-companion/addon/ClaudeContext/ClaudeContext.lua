@@ -81,6 +81,9 @@ local function snapshot(reason)
   local _, class = UnitClass("player")
   ClaudeContextDB = {
     version = 1,
+    addonVersion = safe(C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata, ADDON, "Version"),
+    gameVersion = safe(GetBuildInfo),
+    interface = select(4, safe(GetBuildInfo)),
     savedAt = date("%Y-%m-%d %H:%M:%S"),
     reason = reason,
     name = UnitName("player"),

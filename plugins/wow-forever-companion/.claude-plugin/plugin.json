@@ -1,8 +1,20 @@
 {
   "name": "wow-forever-companion",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Reads your WoW Forever character (quest log, completed quests, professions) through a small in-game addon, so Claude answers quest questions from where you actually are.",
-  "author": { "name": "caribbeansteve" },
+  "author": {
+    "name": "caribbeansteve"
+  },
   "license": "MIT",
-  "keywords": ["world of warcraft", "wow forever", "quests", "addon", "gaming"]
+  "keywords": [
+    "world of warcraft",
+    "wow forever",
+    "quests",
+    "leveling",
+    "addon",
+    "gaming"
+  ],
+  "homepage": "https://github.com/caribbeansteve/wow-forever-claude",
+  "repository": "https://github.com/caribbeansteve/wow-forever-claude",
+  "icon": ".claude-plugin/icon.png"
 }

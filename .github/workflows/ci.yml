@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Lua
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - name: Lua syntax check (addon)
+        run: luac5.1 -p plugins/wow-forever-companion/addon/ClaudeContext/*.lua
+      - name: Manifests are valid JSON
+        run: |
+          python -m json.tool .claude-plugin/marketplace.json > /dev/null
+          python -m json.tool plugins/wow-forever-companion/.claude-plugin/plugin.json > /dev/null
+      - name: TOC files agree
+        run: diff plugins/wow-forever-companion/addon/ClaudeContext/ClaudeContext.toc plugins/wow-forever-companion/addon/ClaudeContext/ClaudeContext_Camelot.toc
+      - name: Parser tests
+        run: python -m unittest discover -s tests -v

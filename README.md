@@ -1,14 +1,26 @@
-# WoW Forever for Claude
+<p align="center"><img src="assets/icon.png" width="128" alt="WoW Forever for Claude icon"></p>
 
-A Claude plugin for World of Warcraft Forever players. A tiny in-game addon saves your character's state (quest log with objectives, every completed quest, professions, level, zone), and Claude reads it so quest answers start from where you actually are: which prerequisites you've done, what's left in a chain, which dungeon quests you're carrying.
+<h1 align="center">WoW Forever for Claude</h1>
 
-## What's inside
+<p align="center">Ask Claude about your quests and get answers that start from where your character actually is.</p>
 
-| Part | What it does |
-|---|---|
-| `Claude Context` addon | Saves a snapshot of your character to SavedVariables on `/reload` or logout. No network calls, no automation. |
-| `wow-addon-setup` skill | Installs or updates the addon into your WoW Forever AddOns folder. |
-| `wow-quest-helper` skill | Reads the snapshot and answers quest, dungeon, leveling and profession questions with sources and TomTom-ready directions. |
+<p align="center">
+  <a href="https://github.com/caribbeansteve/wow-forever-claude/actions/workflows/ci.yml"><img src="https://github.com/caribbeansteve/wow-forever-claude/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/WoW-Forever-f2b632" alt="WoW Forever">
+  <img src="https://img.shields.io/badge/license-MIT-1d4a3a" alt="MIT license">
+</p>
+
+---
+
+Most "where is this quest" answers fail the same way: they don't know what you've already done. This plugin pairs a tiny in-game addon with two Claude skills. The addon saves your quest log, every quest you've completed, your professions and where you are. Claude reads that snapshot, checks prerequisites against your real history, and tells you the next step.
+
+## Ask things like
+
+- "Why can't I see the Sunken Temple quests?"
+- "I'm on Release Them, where do I go?"
+- "Which Maraudon quests am I carrying and which wing are they in?"
+- "What should I do next at my level?"
+- "Hints only: where's the Evoroot?"
 
 ## Install
 
@@ -19,26 +31,48 @@ A Claude plugin for World of Warcraft Forever players. A tiny in-game addon save
 /plugin install wow-forever-companion@wow-forever-claude
 ```
 
-**Claude desktop app**: add `caribbeansteve/wow-forever-claude` as a plugin marketplace, then install **wow-forever-companion**.
+**Claude desktop app:** add `caribbeansteve/wow-forever-claude` as a plugin marketplace, then install **wow-forever-companion**.
 
-Then ask Claude: "set up the WoW addon". It copies the addon into `_forever_/Interface/AddOns`. Restart WoW, type `/reload` once, and ask away.
+Then tell Claude **"set up the WoW addon"**. It finds your WoW Forever folder and installs the Claude Context addon. Restart the game, type `/reload` once, and ask away.
 
-### Manual addon install
+<details>
+<summary>Install the addon by hand</summary>
 
-Copy `plugins/wow-forever-companion/addon/ClaudeContext` into `World of Warcraft/_forever_/Interface/AddOns/`.
+Download `ClaudeContext-vX.Y.Z.zip` from [Releases](https://github.com/caribbeansteve/wow-forever-claude/releases), or copy `plugins/wow-forever-companion/addon/ClaudeContext`, into:
+
+- macOS: `/Applications/World of Warcraft/_forever_/Interface/AddOns/`
+- Windows: `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\` (or wherever your WoW is installed)
+</details>
 
 ## In game
 
-- `/cc` or `/claude`: take a snapshot now and print what was captured.
-- `/reload` or log out: writes the snapshot to disk. Do this before asking Claude a question.
+| Command | What it does |
+|---|---|
+| `/cc` or `/claude` | Takes a snapshot now and prints what it captured |
+| `/reload` or log out | Writes the snapshot to disk. Do this before asking Claude. |
 
-The snapshot lives at `_forever_/WTF/Account/<ACCOUNT>/<Realm>/<Character>/SavedVariables/ClaudeContext.lua`.
+The addon only reads game state through the normal WoW API and writes one SavedVariables file. It makes no network calls and automates nothing.
+
+## What's inside
+
+| Part | Purpose |
+|---|---|
+| **Claude Context** addon | Saves level, XP, zone, position, quest log with objectives, completed quest IDs and professions |
+| `wow-addon-setup` skill | Installs or updates the addon |
+| `wow-quest-helper` skill | Reads the snapshot and answers quest, dungeon, leveling and profession questions |
+| `parse_snapshot.py` | Turns the SavedVariables file into JSON |
 
 ## Limits
 
-- It is only as fresh as your last `/reload` or logout; WoW doesn't let addons write files any other way.
-- Quest chain lookups come from Wowhead's Forever database and community wikis, which are still filling in for new Forever content.
+- The snapshot is as fresh as your last `/reload` or logout. WoW gives addons no other way to write files.
+- Quest data comes from Wowhead's Forever database and community wikis, which are still filling in for new Forever content. Claude says when an answer leans on Classic data.
+
+## Contributing
+
+Corrections to Forever quest data are the most useful thing you can send: open an issue with the quest, what the guides say, and what you saw in game. See [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
+
+Not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft is a trademark of Blizzard Entertainment, Inc.
 
 ## License
 
-MIT
+[MIT](LICENSE)

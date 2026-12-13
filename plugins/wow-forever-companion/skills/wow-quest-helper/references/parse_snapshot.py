@@ -15,6 +15,29 @@ TOKEN = re.compile(r'''\s*(?:
   | (.)                            # punctuation
 )''', re.X | re.S)
 
+ESC = {'n': '\n', 't': '\t', 'r': '\r', '"': '"', "'": "'", '\\': '\\'}
+
+def unescape(s):
+    """Undo the escapes WoW writes in SavedVariables strings, keeping UTF-8 text intact."""
+    out, i = [], 0
+    while i < len(s):
+        c = s[i]
+        if c == '\\' and i + 1 < len(s):
+            n = s[i + 1]
+            if n.isdigit():
+                j = i + 1
+                while j < len(s) and j < i + 4 and s[j].isdigit():
+                    j += 1
+                out.append(chr(int(s[i + 1:j])))
+                i = j
+                continue
+            out.append(ESC.get(n, n))
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    return ''.join(out)
+
 def tokens(src):
     pos = 0
     while pos < len(src):
@@ -24,7 +47,7 @@ def tokens(src):
         pos = m.end()
         com, s, num, name, p = m.groups()
         if com: continue
-        if s is not None: yield ('str', bytes(s[1:-1], 'utf-8').decode('unicode_escape') if '\\' in s else s[1:-1])
+        if s is not None: yield ('str', unescape(s[1:-1]))
         elif num is not None: yield ('num', float(num) if any(c in num for c in '.eE') else int(num))
         elif name is not None: yield ('name', name)
         elif p and not p.isspace(): yield ('p', p)
