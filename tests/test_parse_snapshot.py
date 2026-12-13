@@ -35,6 +35,32 @@ class ParseSnapshot(unittest.TestCase):
     def test_position_floats(self):
         self.assertAlmostEqual(self.db["position"]["x"], 38.9)
 
+    def test_reputation(self):
+        rep = {r["name"]: r for r in self.db["reputation"]}
+        self.assertEqual(rep["Darnassus"]["standing"], "Honored")
+        self.assertEqual(rep["Darnassus"]["current"], 3500)
+        self.assertEqual(rep["Darnassus"]["max"], 12000)
+        self.assertEqual(rep["Timbermaw Hold"]["standingID"], 3)
+        self.assertEqual(rep["Timbermaw Hold"]["value"], -1200)
+        self.assertEqual(self.db["collapsedHeaders"], ["Inactive"])
+
+    def test_bag_items(self):
+        items = self.db["bagItems"]
+        self.assertIsInstance(items, list)
+        self.assertEqual(items[0], {"id": 21377, "name": "Deadwood Headdress Feather", "count": 7})
+        self.assertEqual(items[1]["startsQuest"], 8470)
+        self.assertIs(items[1]["questActive"], False)
+        self.assertNotIn("startsQuest", items[0])
+
+    def test_talents(self):
+        t = self.db["talents"]
+        self.assertEqual([tab["name"] for tab in t["tabs"]], ["Arcane", "Fire", "Frost"])
+        self.assertEqual(sum(tab["points"] for tab in t["tabs"]), 41)
+        self.assertEqual(t["unspent"], 0)
+
+    def test_empty_table_is_list(self):
+        self.assertEqual(self.db["emptyList"], [])
+
     def test_json_roundtrip(self):
         json.dumps(self.db)
 

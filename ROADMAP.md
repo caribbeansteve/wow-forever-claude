@@ -6,14 +6,15 @@
 - Dungeon quest packs: pick-up locations, prerequisites, in-dungeon order.
 
 ## Addon
-- Reputation standings (Timbermaw, Cenarion Circle and the like gate quests).
-- Quest items in bags, so "do I still need this?" has an answer.
-- Optional snapshot on zone change.
+- [x] Reputation standings (Timbermaw, Cenarion Circle and the like gate quests). Shipped in addon 0.3.0.
+- [x] Quest items in bags, so "do I still need this?" has an answer. Shipped in addon 0.3.0.
+- [ ] Optional snapshot on zone change.
+- [x] Talent summary (tab names and points spent). Shipped in addon 0.3.0.
 
 ## Skills
-- "What's next" planner from level, zone and completed quests.
-- Spoiler ladder: hint, then location, then full steps.
-- Dungeon run sheet: quests to grab before going in, grouped by quest hub.
+- [x] "What's next" planner from level, zone and completed quests.
+- [x] Spoiler ladder: hint, then location, then full steps.
+- [ ] Dungeon run sheet: quests to grab before going in, grouped by quest hub.
 
 ## Experience
 - Findings from real play sessions live in `docs/ux-findings.md`.

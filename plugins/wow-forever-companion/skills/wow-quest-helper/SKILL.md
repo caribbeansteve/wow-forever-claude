@@ -26,6 +26,11 @@ Answer WoW Forever questions from the player's actual state, not from guesses. T
 - `quests`: the quest log. Each has `title`, `id`, `level`, `zone` (the log header), `complete` (true, false or "failed"), `group`, and `objectives` (`text`, `done`)
 - `completedQuestIDs`: every quest ID this character has turned in
 - `skills`: professions and weapon skills with `rank` and `max`
+- `reputation` (addon 0.3.0+): factions with `name`, `id`, `group` (log header), `standing` (label such as "Friendly"), `standingID` (1 Hated to 8 Exalted), `current` and `max` (progress within the current standing)
+- `collapsedHeaders`: reputation headers the player had collapsed. Factions under them are missing from `reputation`; if a faction you need is absent and its header is listed here, ask the player to expand it in the Reputation pane and `/reload`.
+- `bagItems` (0.3.0+): quest items and quest-starting items in the bags, with `id`, `name`, `count`, and `startsQuest` (quest ID) plus `questActive` for items that start a quest
+- `talents` (0.3.0+, may be absent): `tabs` (`name`, `points`) and `unspent`
+- `addonVersion`, `savedAt`, `reason`. Fields marked 0.3.0+ are missing from older snapshots; if you need one, have the player run the `wow-addon-setup` skill to update the addon.
 
 ## 3. Answer from the snapshot
 
@@ -35,8 +40,28 @@ Answer WoW Forever questions from the player's actual state, not from guesses. T
 - Give directions by zone and landmark first. Add a TomTom command (`/way <Zone> <x> <y> <label>`) only when coordinates come from a source, and say when coordinates are from Classic.
 - Group dungeon quests by where to pick them up, and mark which ones the player already has in the log.
 - Never invent quest givers, coordinates, or rewards. If sources disagree or are silent, say so.
+- Check `bagItems` before sending the player to collect something: they may already have it. Point out items that start a quest (`startsQuest` not in `completedQuestIDs` and not in `quests`) and quest items left over from quests no longer in the log (safe to sell or destroy only when no quest in the log needs them).
+- Use `reputation` when a quest or route depends on it: Timbermaw Hold standing decides whether Timbermaw furbolgs attack and whether the Timbermaw Hold tunnel between Felwood and Winterspring is safe; Cenarion Circle, Argent Dawn, Thorium Brotherhood and similar factions gate quests and recipes. Quote the standing and how far to the next one (`current`/`max`).
 - Keep it short: the next action first, then the why.
 
-## 4. Spoilers
+## 4. What's next
 
-Default to the direct answer. If the player asks for hints only, give the nearest landmark or mechanic and stop; reveal exact steps only when asked.
+When the player asks what to do next (or has no specific question):
+
+1. Read `level`, `zone`, `quests` and `completedQuestIDs`.
+2. Suggest 2 or 3 things, in this order of preference:
+   1. Quests already in the log that are complete (turn them in) or close to done, near the current zone first.
+   2. Next steps of chains the player has started (a completed quest whose follow-up is neither in `completedQuestIDs` nor in `quests`), and quests nearby at or within 3 levels of `level`.
+   3. A zone move when the current zone has little left at this level: name one or two zones and the hub to head for.
+3. For each, give one line: what, where, and why it fits (XP, chain, reward the player can use, reputation they need).
+4. Drop quests that are grey or more than 5 levels above, and quests blocked by a missing prerequisite or reputation; mention a block only if the player is likely to wonder about it.
+
+## 5. Spoiler ladder
+
+Pick the rung from how the player asks, and go one rung further only when they ask again:
+
+1. **Hint**: "hints only", "don't spoil", "nudge me". Give the mechanic or a direction to look ("check the cave behind the waterfall"). No coordinates, no names of hidden NPCs or items.
+2. **Location**: "where is", "where do I go". Zone and landmark, then `/way` if sourced. No step list.
+3. **Full steps**: "walk me through", "step by step", "how do I finish", or a second ask after a location. Every step, including objective versus turn-in location.
+
+With no signal, answer at the location rung.

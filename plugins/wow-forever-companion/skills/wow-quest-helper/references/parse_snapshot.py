@@ -77,6 +77,7 @@ class Parser:
                 arr.append(self.value())
             if self.peek()[1] in (',', ';'): self.next()
         self.next()
+        if not arr and not d: return []  # empty lists (no quests, no bag items) stay lists
         if arr and not d: return arr
         if not arr and d and all(isinstance(k, int) for k in d):
             return [d[k] for k in sorted(d)]

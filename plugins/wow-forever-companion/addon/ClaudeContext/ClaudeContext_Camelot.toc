@@ -2,7 +2,7 @@
 ## Title: Claude Context
 ## Notes: Saves your character's quests, completed quests and professions so Claude can read them.
 ## Author: caribbeansteve
-## Version: 0.2.0
+## Version: 0.3.0
 ## SavedVariablesPerCharacter: ClaudeContextDB
 
 ClaudeContext.lua

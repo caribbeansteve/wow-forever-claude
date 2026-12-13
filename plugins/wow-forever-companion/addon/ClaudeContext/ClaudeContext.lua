@@ -3,9 +3,13 @@
 local ADDON = ...
 local f = CreateFrame("Frame")
 
+-- Calls fn and returns all of its results, or nothing if it is missing or errors.
+-- (Passes every return through: GetFactionInfo returns 14 values.)
+local function passOk(ok, ...)
+  if ok then return ... end
+end
 local function safe(fn, ...)
-  local ok, a, b, c, d, e, g, h, i = pcall(fn, ...)
-  if ok then return a, b, c, d, e, g, h, i end
+  return passOk(pcall(fn, ...))
 end
 
 local function questLog()
@@ -77,6 +81,130 @@ local function position()
   return { mapID = map, map = info and info.name, x = x and math.floor(x * 1000) / 10, y = y and math.floor(y * 1000) / 10 }
 end
 
+-- Reputation. Prefers the Classic GetFactionInfo API and falls back to the
+-- newer C_Reputation table API. Collapsed headers hide their factions; the
+-- addon does not expand them (read-only), it records them in collapsedHeaders.
+local function standingLabel(id)
+  if not id then return nil end
+  return _G["FACTION_STANDING_LABEL" .. id]
+end
+
+local function factionAt(i)
+  if GetFactionInfo then
+    local name, _, standingID, barMin, barMax, barValue, _, _, isHeader, isCollapsed, hasRep, _, _, factionID = safe(GetFactionInfo, i)
+    if not name then return nil end
+    return { name = name, standingID = standingID, min = barMin, max = barMax, value = barValue,
+             isHeader = isHeader, isCollapsed = isCollapsed, hasRep = hasRep, id = factionID }
+  elseif C_Reputation and C_Reputation.GetFactionDataByIndex then
+    local d = safe(C_Reputation.GetFactionDataByIndex, i)
+    if not (d and d.name) then return nil end
+    return { name = d.name, standingID = d.reaction, min = d.currentReactionThreshold,
+             max = d.nextReactionThreshold, value = d.currentStanding, isHeader = d.isHeader,
+             isCollapsed = d.isCollapsed, hasRep = d.isHeaderWithRep, id = d.factionID }
+  end
+end
+
+local function reputation()
+  local out, collapsed = {}, {}
+  local numFn = GetNumFactions or (C_Reputation and C_Reputation.GetNumFactions)
+  local n = (numFn and safe(numFn)) or 0
+  local header
+  for i = 1, n do
+    local d = factionAt(i)
+    if d then
+      if d.isHeader then
+        header = d.name
+        if d.isCollapsed then table.insert(collapsed, d.name) end
+      end
+      if (not d.isHeader or d.hasRep) and d.value and d.min and d.max then
+        table.insert(out, { name = d.name, id = d.id, group = (not d.isHeader) and header or nil,
+                            standing = standingLabel(d.standingID), standingID = d.standingID,
+                            current = d.value - d.min, max = d.max - d.min, value = d.value })
+      end
+    end
+  end
+  return out, collapsed
+end
+
+-- Quest-related bag items: quest-class items and items that start a quest.
+-- Uses C_Container when present, else the legacy global container API.
+local QUEST_ITEM_CLASS = (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or LE_ITEM_CLASS_QUESTITEM or 12
+
+local function slotInfo(bag, slot)
+  if C_Container and C_Container.GetContainerItemInfo then
+    local t = safe(C_Container.GetContainerItemInfo, bag, slot)
+    if not t then return nil end
+    return t.itemID, t.stackCount, t.hyperlink, t.itemName
+  elseif GetContainerItemInfo then
+    local _, count, _, _, _, _, link, _, _, itemID = safe(GetContainerItemInfo, bag, slot)
+    return itemID, count, link
+  end
+end
+
+local function slotQuest(bag, slot)
+  if C_Container and C_Container.GetContainerItemQuestInfo then
+    local t = safe(C_Container.GetContainerItemQuestInfo, bag, slot)
+    if t then return t.isQuestItem, t.questID, t.isActive end
+  elseif GetContainerItemQuestInfo then
+    return safe(GetContainerItemQuestInfo, bag, slot)
+  end
+end
+
+local function bagItems()
+  local out, byID = {}, {}
+  local numSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+  if not numSlots then return out end
+  local lastBag = NUM_BAG_SLOTS or 4
+  for bag = 0, lastBag do
+    local slots = safe(numSlots, bag) or 0
+    for slot = 1, slots do
+      local itemID, count, link, name = slotInfo(bag, slot)
+      if not itemID and link then itemID = tonumber(string.match(link, "item:(%d+)")) end
+      if itemID then
+        local isQuestItem, startsQuest, isActive = slotQuest(bag, slot)
+        local classID
+        if GetItemInfoInstant then classID = select(6, safe(GetItemInfoInstant, itemID)) end
+        if isQuestItem or startsQuest or classID == QUEST_ITEM_CLASS then
+          local e = byID[itemID]
+          if e then
+            e.count = e.count + (count or 1)
+          else
+            name = name or (link and string.match(link, "%[(.-)%]")) or safe(GetItemInfo, itemID)
+            e = { id = itemID, name = name, count = count or 1, startsQuest = startsQuest }
+            if startsQuest then e.questActive = isActive and true or false end
+            byID[itemID] = e
+            table.insert(out, e)
+          end
+        end
+      end
+    end
+  end
+  return out
+end
+
+-- Talent tabs. Classic Era returns name, icon, pointsSpent, ...; later
+-- Classic clients return id, name, description, icon, pointsSpent, ...
+local function talents()
+  if not (GetNumTalentTabs and GetTalentTabInfo) then return nil end
+  local out = {}
+  local n = safe(GetNumTalentTabs) or 0
+  for i = 1, n do
+    local a, b, c, d, e = safe(GetTalentTabInfo, i)
+    local name, points
+    if type(a) == "string" then name, points = a, c else name, points = b, e end
+    if type(points) ~= "number" and GetNumTalents and GetTalentInfo then
+      points = 0
+      for j = 1, (safe(GetNumTalents, i) or 0) do
+        local _, _, _, _, rank = safe(GetTalentInfo, i, j)
+        points = points + (tonumber(rank) or 0)
+      end
+    end
+    if name then table.insert(out, { name = name, points = points }) end
+  end
+  local unspent = UnitCharacterPoints and safe(UnitCharacterPoints, "player")
+  return { tabs = out, unspent = unspent }
+end
+
 local function snapshot(reason)
   local _, class = UnitClass("player")
   ClaudeContextDB = {
@@ -99,7 +227,14 @@ local function snapshot(reason)
     quests = questLog(),
     completedQuestIDs = completed(),
     skills = skills(),
+    -- Newer collectors run under safe() so an API that behaves differently on
+    -- Forever drops that section instead of the whole snapshot.
+    bagItems = safe(bagItems) or {},
+    talents = safe(talents),
   }
+  local rep, collapsed = safe(reputation)
+  ClaudeContextDB.reputation = rep or {}
+  ClaudeContextDB.collapsedHeaders = collapsed or {}
 end
 
 local pending = false
@@ -109,12 +244,12 @@ local function later(reason)
   C_Timer.After(2, function() pending = false; snapshot(reason) end)
 end
 
-f:RegisterEvent("PLAYER_ENTERING_WORLD")
-f:RegisterEvent("QUEST_LOG_UPDATE")
-f:RegisterEvent("QUEST_TURNED_IN")
-f:RegisterEvent("PLAYER_LEVEL_UP")
-f:RegisterEvent("SKILL_LINES_CHANGED")
-f:RegisterEvent("PLAYER_LOGOUT")
+-- RegisterEvent errors on events a client doesn't know, so wrap each one.
+for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN",
+                      "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "UPDATE_FACTION",
+                      "BAG_UPDATE_DELAYED", "CHARACTER_POINTS_CHANGED", "PLAYER_LOGOUT" }) do
+  safe(f.RegisterEvent, f, ev)
+end
 f:SetScript("OnEvent", function(_, event)
   if event == "PLAYER_LOGOUT" then snapshot("logout") else later(event) end
 end)
@@ -124,6 +259,6 @@ SLASH_CLAUDECONTEXT2 = "/cc"
 SlashCmdList.CLAUDECONTEXT = function()
   snapshot("manual")
   local db = ClaudeContextDB
-  print(string.format("|cff4fd39aClaude Context|r: saved %d quests in log, %d completed, %d skills. Type /reload to write it to disk.",
-    #db.quests, #db.completedQuestIDs, #db.skills))
+  print(string.format("|cff4fd39aClaude Context|r: saved %d quests in log, %d completed, %d skills, %d factions, %d quest items. Type /reload to write it to disk.",
+    #db.quests, #db.completedQuestIDs, #db.skills, #db.reputation, #db.bagItems))
 end
