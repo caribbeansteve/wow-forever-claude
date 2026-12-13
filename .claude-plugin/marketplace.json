@@ -1,0 +1,13 @@
+{
+  "name": "wow-forever-claude",
+  "owner": { "name": "caribbeansteve" },
+  "metadata": { "description": "Claude plugins for World of Warcraft Forever players." },
+  "plugins": [
+    {
+      "name": "wow-forever-companion",
+      "source": "./plugins/wow-forever-companion",
+      "description": "Reads your WoW Forever character (quest log, completed quests, professions) through a small in-game addon, so Claude answers quest questions from where you actually are.",
+      "version": "0.1.0"
+    }
+  ]
+}

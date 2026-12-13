@@ -1,0 +1,8 @@
+## Interface: 16001, 11508
+## Title: Claude Context
+## Notes: Saves your character's quests, completed quests and professions so Claude can read them.
+## Author: caribbeansteve
+## Version: 0.1.0
+## SavedVariablesPerCharacter: ClaudeContextDB
+
+ClaudeContext.lua
