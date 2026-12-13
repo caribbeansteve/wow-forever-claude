@@ -349,10 +349,22 @@ border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
 border:SetSize(53, 53)
 border:SetPoint("TOPLEFT")
 
+-- Sit on the minimap's rim the way LibDBIcon does: radius from the minimap's
+-- actual size, clamped to the corners when the minimap is square.
 local function place()
   local a = math.rad(ClaudeContextSettings.angle or 200)
+  local x, y = math.cos(a), math.sin(a)
+  local w = (Minimap:GetWidth() / 2) + 5
+  local h = (Minimap:GetHeight() / 2) + 5
+  local shape = GetMinimapShape and safe(GetMinimapShape) or "ROUND"
+  if shape == "SQUARE" then
+    local m = math.max(math.abs(x), math.abs(y))
+    x, y = x / m * w, y / m * h
+  else
+    x, y = x * w, y * h
+  end
   btn:ClearAllPoints()
-  btn:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * 80, math.sin(a) * 80)
+  btn:SetPoint("CENTER", Minimap, "CENTER", x, y)
 end
 
 btn:SetScript("OnDragStart", function(self)
@@ -373,15 +385,77 @@ btn:SetScript("OnClick", function(_, button)
     sync()
   end
 end)
+-- Route Claude writes into ClaudeRoute.lua; reloading the UI picks up a new one.
+local function route()
+  local r = ClaudeContextRoute
+  if type(r) == "table" and type(r.steps) == "table" then return r end
+end
+
+local function nextStep(r)
+  for i, s in ipairs(r.steps) do
+    if not s.done then return i, s end
+  end
+end
+
+-- Adds the route's open steps as TomTom waypoints, once per route unless forced.
+local function addRoute(force)
+  local r = route()
+  if not r then return 0 end
+  local way = SlashCmdList and SlashCmdList.TOMTOM_WAY
+  if not way then return -1 end
+  local key = r.id or r.title
+  if not force and ClaudeContextSettings.routeLoaded == key then return 0 end
+  local n = 0
+  for i, s in ipairs(r.steps) do
+    if not s.done and s.zone and s.x and s.y then
+      safe(way, string.format("%s %.1f %.1f %d. %s", s.zone, s.x, s.y, i, s.label or ""))
+      n = n + 1
+    end
+  end
+  ClaudeContextSettings.routeLoaded = key
+  return n
+end
+
 btn:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
   GameTooltip:AddLine("Claude Context")
+  local r = route()
+  if r then
+    if r.goal then GameTooltip:AddLine("Goal: " .. r.goal, 0.31, 0.83, 0.6, true) end
+    local i, s = nextStep(r)
+    if s then
+      GameTooltip:AddLine(string.format("Next (%d/%d): %s", i, #r.steps, s.label or ""), 1, 0.82, 0, true)
+      if s.note then GameTooltip:AddLine(s.note, 0.8, 0.8, 0.8, true) end
+    end
+    GameTooltip:AddLine(" ")
+  end
+  local db = ClaudeContextDB
+  if type(db) == "table" and db.savedAt then
+    GameTooltip:AddLine("Saved for Claude: " .. db.savedAt, 0.7, 0.7, 0.7)
+  end
   GameTooltip:AddLine("Left-click: save for Claude (reloads UI)", 1, 1, 1)
   GameTooltip:AddLine("Right-click: show what's captured", 1, 1, 1)
   GameTooltip:AddLine("Drag: move", 0.7, 0.7, 0.7)
   GameTooltip:Show()
 end)
 btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+-- AddOn Compartment entry (the addon dropdown by the minimap on Forever).
+function ClaudeContext_OnCompartmentClick(_, button)
+  if button == "RightButton" then
+    snapshot("button")
+    print("|cff4fd39aClaude Context|r: " .. summary() .. " (not on disk until you left-click or /reload).")
+  else
+    sync()
+  end
+end
+function ClaudeContext_OnCompartmentEnter(_, frame)
+  local handler = btn:GetScript("OnEnter")
+  if handler then handler(frame or btn) end
+end
+function ClaudeContext_OnCompartmentLeave()
+  GameTooltip:Hide()
+end
 
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
@@ -390,6 +464,11 @@ loader:SetScript("OnEvent", function(_, _, name)
   ClaudeContextSettings = ClaudeContextSettings or {}
   if ClaudeContextSettings.hidden then btn:Hide() else btn:Show() end
   place()
+  -- TomTom loads alongside us; give it a moment before adding waypoints.
+  C_Timer.After(3, function()
+    local n = addRoute(false)
+    if n > 0 then print(string.format("|cff4fd39aClaude Context|r: added %d TomTom waypoints for \"%s\".", n, route().title or "route")) end
+  end)
 end)
 
 SLASH_CLAUDECONTEXT1 = "/claude"
@@ -398,6 +477,11 @@ SlashCmdList.CLAUDECONTEXT = function(msg)
   msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
   if msg == "sync" then
     sync()
+  elseif msg == "route" then
+    local n = addRoute(true)
+    if n < 0 then print("|cff4fd39aClaude Context|r: TomTom isn't loaded.")
+    elseif n == 0 then print("|cff4fd39aClaude Context|r: no route from Claude yet.")
+    else print(string.format("|cff4fd39aClaude Context|r: added %d TomTom waypoints.", n)) end
   elseif msg == "button" then
     ClaudeContextSettings.hidden = not ClaudeContextSettings.hidden
     if ClaudeContextSettings.hidden then btn:Hide() else btn:Show() end

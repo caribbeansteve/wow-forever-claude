@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Addon 0.3.3: routes from Claude. `ClaudeRoute.lua` holds a goal and ordered steps; on load the addon adds them as TomTom waypoints (once per route, `/cc route` to re-add). The minimap tooltip shows the goal and next step.
+- Addon 0.3.3: minimap button sits on the rim (radius from the minimap's size, square-minimap aware); AddOn Compartment entry, list icon and category in the TOC.
+- `docs/addon-dev-guide.md`: TOC, SavedVariables and API rules for Forever addon work.
 - Addon 0.3.1: fixes an empty quest log in real Forever play. The logout save ran after the client had cleared the quest log and overwrote the good snapshot; empty quest, skill, reputation and bag sections now keep the last good copy (listed in `kept`).
 - Addon 0.3.1: falls back to `C_QuestLog` for the quest log and `GetProfessions` for professions when the Classic calls return nothing; realm name falls back to `GetNormalizedRealmName`.
 - Addon 0.3.1: minimap button. Left-click saves and reloads so the snapshot is on disk in one step; right-click shows what's captured; drag to move. `/cc sync` does the same from chat, `/cc button` hides or shows it.

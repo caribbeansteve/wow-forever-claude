@@ -13,6 +13,8 @@ A Claude plugin marketplace with one plugin, `wow-forever-companion`, for World 
 
 ## Rules
 
+- Read `docs/addon-dev-guide.md` before changing the addon.
+
 - Addon: read-only use of the WoW API, no network, no automation, wrap every API call in `safe()`. Forever may lack retail APIs.
 - Data: every quest fact in reference files needs a source URL and a note on whether it is Forever-confirmed or Classic-only. Never invent givers, coordinates or rewards.
 - Keep `CHANGELOG.md` current under `## Unreleased`.
