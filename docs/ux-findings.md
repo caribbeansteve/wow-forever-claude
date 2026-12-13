@@ -7,6 +7,8 @@ Friction noticed while using Claude for WoW Forever questions during real play. 
 - **Installed to the wrong machine.** The chat was linked to the Mac while the player was on the PC. Fix: the setup skill should confirm which computer the player is on before installing.
 - **New addon didn't appear until a full client restart.** Players expect `/reload` to be enough. Fix: say "quit and relaunch" up front in setup.
 - **Quest log and professions came back empty.** Completed quests (801) worked; the logout save overwrote the in-session snapshot after the client cleared the log. Fixed in addon 0.3.1 by keeping the last good copy.
+- **Travel data empty on first try.** A mage's teleports and known flight paths came back empty; Forever uses the newer spellbook and taxi APIs. Fixed in 0.5.1 with fallbacks.
+- **Player went off-route before the route caught up.** They took a different path (into Winterspring first), so the route's first steps no longer applied. Routes need to be cheap to rebuild from the latest save.
 - **Arrows don't capture travel.** A TomTom arrow across a continent is useless when the real move is "teleport, take the portal, fly". Fixed in 0.5.0 with travel steps, an on-screen tracker and recorded flight paths.
 - **TomTom arrow pointed at the last step.** TomTom aims at each new waypoint, so a 10-step route aimed at step 10. Fixed in 0.4.1.
 - **Leveling routes had few arrows.** Most open-quest objectives have no sourced coordinates, so only hubs and flight points got TomTom arrows; the rest relied on quest-ID ticking. Fix: an objective-coordinates reference (data agent) and a "where am I" feed so routes can adapt.

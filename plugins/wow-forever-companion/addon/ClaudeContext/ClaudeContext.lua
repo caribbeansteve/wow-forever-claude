@@ -254,18 +254,37 @@ end
 
 -- Travel options: teleport/portal spells from the spellbook, hearthstone, and the
 -- flight paths this character knows (recorded whenever a flight map is opened).
+local function isTravelSpell(name)
+  return type(name) == "string" and (name:find("^Teleport") or name:find("^Portal") or name == "Astral Recall")
+end
+
 local function travelSpells()
-  local out = {}
-  local tabs = safe(GetNumSpellTabs) or 0
+  local out, seen = {}, {}
+  local function add(name) if isTravelSpell(name) and not seen[name] then seen[name] = true; table.insert(out, name) end end
+  -- Newer clients: C_SpellBook skill lines.
+  if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookSkillLineInfo then
+    local bank = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or 0
+    for t = 1, safe(C_SpellBook.GetNumSpellBookSkillLines) or 0 do
+      local info = safe(C_SpellBook.GetSpellBookSkillLineInfo, t)
+      if type(info) == "table" and info.itemIndexOffset and info.numSpellBookItems then
+        for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+          local name = C_SpellBook.GetSpellBookItemName and safe(C_SpellBook.GetSpellBookItemName, i, bank)
+          if not name and C_SpellBook.GetSpellBookItemInfo then
+            local item = safe(C_SpellBook.GetSpellBookItemInfo, i, bank)
+            name = type(item) == "table" and item.name or nil
+          end
+          add(name)
+        end
+      end
+    end
+  end
+  -- Classic clients: spell tabs.
   local book = BOOKTYPE_SPELL or "spell"
-  for t = 1, tabs do
+  for t = 1, safe(GetNumSpellTabs) or 0 do
     local _, _, offset, num = safe(GetSpellTabInfo, t)
     if offset and num then
       for i = offset + 1, offset + num do
-        local name = safe(GetSpellBookItemName, i, book) or safe(GetSpellName, i, book)
-        if type(name) == "string" and (name:find("^Teleport") or name:find("^Portal") or name == "Astral Recall") then
-          table.insert(out, name)
-        end
+        add(safe(GetSpellBookItemName, i, book) or safe(GetSpellName, i, book))
       end
     end
   end
@@ -284,15 +303,23 @@ local function hearthCooldown()
 end
 
 local function recordFlightPaths()
-  local n = safe(NumTaxiNodes) or 0
-  if n == 0 then return end
   ClaudeContextSettings.flightPaths = ClaudeContextSettings.flightPaths or {}
-  for i = 1, n do
-    local name = safe(TaxiNodeName, i)
-    local kind = safe(TaxiNodeGetType, i)
-    if name and (kind == "CURRENT" or kind == "REACHABLE") then
-      ClaudeContextSettings.flightPaths[name] = true
+  local known = ClaudeContextSettings.flightPaths
+  -- Newer clients: C_TaxiMap node list for the open map.
+  if C_TaxiMap and C_TaxiMap.GetAllTaxiNodes then
+    local mapID = (GetTaxiMapID and safe(GetTaxiMapID)) or (C_Map and safe(C_Map.GetBestMapForUnit, "player"))
+    local nodes = mapID and safe(C_TaxiMap.GetAllTaxiNodes, mapID)
+    if type(nodes) == "table" then
+      local states = Enum and Enum.FlightPathState or {}
+      for _, n in ipairs(nodes) do
+        if n.name and (n.state == (states.Current or 0) or n.state == (states.Reachable or 1)) then known[n.name] = true end
+      end
     end
+  end
+  -- Classic clients.
+  for i = 1, safe(NumTaxiNodes) or 0 do
+    local name, kind = safe(TaxiNodeName, i), safe(TaxiNodeGetType, i)
+    if name and (kind == "CURRENT" or kind == "REACHABLE") then known[name] = true end
   end
 end
 

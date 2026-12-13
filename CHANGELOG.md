@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.5.1 (2026-12-13)
+
+- Addon: teleport spells and flight paths came back empty on a real Forever client. Spells now also read through `C_SpellBook`, flight paths through `C_TaxiMap.GetAllTaxiNodes`, with the Classic calls as fallback.
+
 ## 0.5.0 (2026-12-13)
 
 - Addon: travel steps. Route steps can be `kind = "teleport" | "fly" | "boat" | "zeppelin" | "hearth" | "walk"` with `arrive = { zone, subzone }`; they tick off on arrival, and earlier travel steps tick off when a later step finishes.
