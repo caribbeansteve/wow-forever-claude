@@ -203,6 +203,7 @@ TomTom = {
   end,
   RemoveWaypoint = function(_, id) SIM.waypoints[id] = nil end,
   SetCrazyArrow = function(_, id, _, title) SIM.arrow = title end,
+  ClearCrazyArrowPoint = function() SIM.arrow = nil end,
 }
 
 -- SavedVariables round trip (simulates /reload) ------------------------------

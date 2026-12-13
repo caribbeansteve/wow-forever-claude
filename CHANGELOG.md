@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.6.1 (2026-12-13)
+
+- Addon: the TomTom arrow only shows the current step. When that step has no coordinates (a teleport or a walk to another zone), the arrow clears instead of pointing ahead at a later step.
+
 - Addon 0.6.0: area steps. A route step can carry `tasks = { {questID, action, label}, ... }` and is done when every task is; tasks finish in any order and each is announced once in chat. The tracker lists every task on its own line, with objective progress for `complete` tasks ("Blood Amber 7/15", from the Classic leaderboard or `C_QuestLog.GetQuestObjectives`), "ready to turn in" for hand-ins, and a dimmed check for finished ones; it resizes to fit. Task state persists per route. Travel steps can carry tasks too (kill on the way) and then need both the arrival and the tasks. Single-quest and travel steps work as before.
 - Addon: "next step" is only announced when a step finishes, not on every task.
 - `wow-quest-helper`: routes group objectives that share an area into area steps, put on-the-way kills into travel legs, and keep turn-ins with the NPC's area step.

@@ -337,5 +337,28 @@ class LegacySteps(unittest.TestCase):
         self.assertIsNone(g.tracker())
 
 
+ARROW_ROUTE = """
+ClaudeContextRoute = {
+  id = "test-arrow", title = "Arrow test",
+  steps = {
+    { kind = "walk", label = "Moonglade", arrive = { zone = "Moonglade" } },
+    { zone = "Felwood", mapID = 1448, x = 62.5, y = 24.2, questID = 9001, action = "turnin",
+      label = "Talonbranch: turn in Amber Run" },
+  },
+}
+"""
+
+
+class ArrowFollowsCurrentStep(unittest.TestCase):
+    """Found in play: a step without coordinates let the arrow point at a later step."""
+
+    def test_no_arrow_while_current_step_has_no_coordinates(self):
+        g = Game(ARROW_ROUTE, setup="SIM.pickup(9001)")
+        self.assertIsNone(g.sim.arrow)
+        g.lua_exec("SIM.zone = 'Moonglade'; SIM.subzone = ''")
+        g.event("ZONE_CHANGED_NEW_AREA")
+        self.assertEqual(g.sim.arrow, "2. Talonbranch: turn in Amber Run")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

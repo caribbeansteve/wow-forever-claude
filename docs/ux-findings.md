@@ -4,6 +4,7 @@ Friction noticed while using Claude for WoW Forever questions during real play. 
 
 ## 2026-12-13 first real snapshot (level 54 mage, Windows PC)
 
+- **Arrow out of sync with the tracker.** The tracker said "walk to Moonglade" while the arrow pointed at Talonbranch Glade, a later step. Fixed in 0.6.1: the arrow follows the current step only.
 - **Routes were strictly one stop at a time.** Efficient questing overlaps objectives (kill mobs on the way to an NPC, do three kill/collect quests in one loop), but each step held one quest action. Fixed in 0.6.0 with area steps: several tasks per step with live objective progress in the tracker.
 - **Installed to the wrong machine.** The chat was linked to the Mac while the player was on the PC. Fix: the setup skill should confirm which computer the player is on before installing.
 - **New addon didn't appear until a full client restart.** Players expect `/reload` to be enough. Fix: say "quit and relaunch" up front in setup.

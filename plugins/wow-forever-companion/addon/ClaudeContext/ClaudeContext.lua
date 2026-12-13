@@ -646,15 +646,18 @@ local function removeStepWaypoint(i)
 end
 
 -- Aims TomTom's arrow at the first open step that has a waypoint.
+-- The arrow only ever shows the current step. If that step has no coordinates
+-- (a teleport, a walk to another zone), the arrow is cleared rather than
+-- pointing ahead at a later step, which reads as the wrong instruction.
 local function pointArrow()
   local r = route()
   if not (r and TomTom and TomTom.SetCrazyArrow) then return end
-  for i, s in ipairs(r.steps) do
-    if not stepDone(r, i) and waypoints[i] then
-      local dist = TomTom.profile and TomTom.profile.arrow and TomTom.profile.arrow.arrival or 15
-      safe(TomTom.SetCrazyArrow, TomTom, waypoints[i], dist, string.format("%d. %s", i, s.label or ""))
-      return
-    end
+  local i, s = nextStep(r)
+  if i and waypoints[i] then
+    local dist = TomTom.profile and TomTom.profile.arrow and TomTom.profile.arrow.arrival or 15
+    safe(TomTom.SetCrazyArrow, TomTom, waypoints[i], dist, string.format("%d. %s", i, s.label or ""))
+  elseif TomTom.ClearCrazyArrowPoint then
+    safe(TomTom.ClearCrazyArrowPoint, TomTom, false)
   end
 end
 
