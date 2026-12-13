@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Addon 0.3.1: fixes an empty quest log in real Forever play. The logout save ran after the client had cleared the quest log and overwrote the good snapshot; empty quest, skill, reputation and bag sections now keep the last good copy (listed in `kept`).
+- Addon 0.3.1: falls back to `C_QuestLog` for the quest log and `GetProfessions` for professions when the Classic calls return nothing; realm name falls back to `GetNormalizedRealmName`.
+- Addon 0.3.1: minimap button. Left-click saves and reloads so the snapshot is on disk in one step; right-click shows what's captured; drag to move. `/cc sync` does the same from chat, `/cc button` hides or shows it.
 - Addon 0.3.0: snapshot now includes reputation standings (`reputation`, plus `collapsedHeaders` for headers whose factions were hidden), quest and quest-starting items in bags (`bagItems`), and a talent summary (`talents`). Each new section is feature-detected and fails on its own without breaking the snapshot.
 - Addon: `safe()` now passes through every return value (it dropped values past the eighth, which would have lost `GetFactionInfo`'s header flag and faction ID).
 - Addon: snapshots refresh on reputation, bag and talent changes; events a client doesn't know are skipped instead of erroring.

@@ -12,7 +12,37 @@ local function safe(fn, ...)
   return passOk(pcall(fn, ...))
 end
 
-local function questLog()
+-- Quest log via the newer C_QuestLog API (retail-style clients) ...
+local function questLogModern()
+  if not (C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo) then return nil end
+  local n = safe(C_QuestLog.GetNumQuestLogEntries) or 0
+  if n == 0 then return nil end
+  local out, header = {}, nil
+  for i = 1, n do
+    local info = safe(C_QuestLog.GetInfo, i)
+    if info and info.title then
+      if info.isHeader then
+        header = info.title
+      elseif not info.isHidden then
+        local id = info.questID
+        local done = id and C_QuestLog.IsComplete and safe(C_QuestLog.IsComplete, id)
+        local q = { title = info.title, level = info.level, id = id, zone = header,
+                    complete = done and true or false, group = info.suggestedGroup, objectives = {} }
+        local objs = id and C_QuestLog.GetQuestObjectives and safe(C_QuestLog.GetQuestObjectives, id)
+        if type(objs) == "table" then
+          for _, o in ipairs(objs) do
+            if o.text then table.insert(q.objectives, { text = o.text, type = o.type, done = o.finished and true or false }) end
+          end
+        end
+        table.insert(out, q)
+      end
+    end
+  end
+  return out
+end
+
+-- ... or the Classic API.
+local function questLogClassic()
   local out = {}
   local n = safe(GetNumQuestLogEntries) or 0
   local header = nil
@@ -40,6 +70,12 @@ local function questLog()
   return out
 end
 
+local function questLog()
+  local q = questLogClassic()
+  if #q == 0 then q = questLogModern() or q end
+  return q
+end
+
 local function completed()
   local ids = {}
   if C_QuestLog and C_QuestLog.GetAllCompletedQuestIDs then
@@ -64,6 +100,17 @@ local function skills()
       if isHeader then header = name
       elseif header ~= "Languages" then
         table.insert(out, { name = name, group = header, rank = rank, max = maxRank })
+      end
+    end
+  end
+  -- Retail-style clients expose professions through GetProfessions instead.
+  if #out == 0 and GetProfessions and GetProfessionInfo then
+    local list = { safe(GetProfessions) }
+    for i = 1, 6 do
+      local idx = list[i]
+      if idx then
+        local name, _, rank, maxRank = safe(GetProfessionInfo, idx)
+        if name then table.insert(out, { name = name, group = "Professions", rank = rank, max = maxRank }) end
       end
     end
   end
@@ -205,7 +252,10 @@ local function talents()
   return { tabs = out, unspent = unspent }
 end
 
+local KEEP = { "quests", "skills", "reputation", "bagItems" }
+
 local function snapshot(reason)
+  local prev = ClaudeContextDB
   local _, class = UnitClass("player")
   ClaudeContextDB = {
     version = 1,
@@ -215,7 +265,7 @@ local function snapshot(reason)
     savedAt = date("%Y-%m-%d %H:%M:%S"),
     reason = reason,
     name = UnitName("player"),
-    realm = GetRealmName(),
+    realm = (safe(GetRealmName) ~= "" and safe(GetRealmName)) or safe(GetNormalizedRealmName) or "",
     race = UnitRace("player"),
     class = class,
     level = UnitLevel("player"),
@@ -235,6 +285,18 @@ local function snapshot(reason)
   local rep, collapsed = safe(reputation)
   ClaudeContextDB.reputation = rep or {}
   ClaudeContextDB.collapsedHeaders = collapsed or {}
+  -- At logout the client may already have emptied the quest log and skill list.
+  -- Keep the last good copy instead of overwriting it with nothing.
+  if type(prev) == "table" then
+    for _, k in ipairs(KEEP) do
+      local new, old = ClaudeContextDB[k], prev[k]
+      if type(new) == "table" and #new == 0 and type(old) == "table" and #old > 0 then
+        ClaudeContextDB[k] = old
+        ClaudeContextDB.kept = ClaudeContextDB.kept or {}
+        table.insert(ClaudeContextDB.kept, k)
+      end
+    end
+  end
 end
 
 local pending = false
@@ -254,11 +316,93 @@ f:SetScript("OnEvent", function(_, event)
   if event == "PLAYER_LOGOUT" then snapshot("logout") else later(event) end
 end)
 
+local function summary()
+  local db = ClaudeContextDB or {}
+  local function n(t) return type(t) == "table" and #t or 0 end
+  return string.format("%d quests in log, %d completed, %d skills, %d factions, %d quest items",
+    n(db.quests), n(db.completedQuestIDs), n(db.skills), n(db.reputation), n(db.bagItems))
+end
+
+-- Writing to disk only happens on a UI reload or logout, so "sync" = snapshot + reload.
+local function sync()
+  snapshot("sync")
+  print("|cff4fd39aClaude Context|r: saved " .. summary() .. ". Reloading to write it to disk...")
+  ReloadUI()
+end
+
+-- Minimap button: left-click syncs, right-click prints what's saved, drag to move.
+ClaudeContextSettings = ClaudeContextSettings or {}
+local btn = CreateFrame("Button", "ClaudeContextMinimapButton", Minimap)
+btn:SetSize(31, 31)
+btn:SetFrameStrata("MEDIUM")
+btn:SetFrameLevel(8)
+btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+btn:RegisterForDrag("LeftButton")
+btn:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+local icon = btn:CreateTexture(nil, "BACKGROUND")
+icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
+icon:SetSize(20, 20)
+icon:SetPoint("TOPLEFT", 7, -5)
+icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
+local border = btn:CreateTexture(nil, "OVERLAY")
+border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+border:SetSize(53, 53)
+border:SetPoint("TOPLEFT")
+
+local function place()
+  local a = math.rad(ClaudeContextSettings.angle or 200)
+  btn:ClearAllPoints()
+  btn:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * 80, math.sin(a) * 80)
+end
+
+btn:SetScript("OnDragStart", function(self)
+  self:SetScript("OnUpdate", function()
+    local mx, my = Minimap:GetCenter()
+    local cx, cy = GetCursorPosition()
+    local s = Minimap:GetEffectiveScale()
+    ClaudeContextSettings.angle = math.deg(math.atan2(cy / s - my, cx / s - mx))
+    place()
+  end)
+end)
+btn:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+btn:SetScript("OnClick", function(_, button)
+  if button == "RightButton" then
+    snapshot("button")
+    print("|cff4fd39aClaude Context|r: " .. summary() .. " (not on disk until you left-click or /reload).")
+  else
+    sync()
+  end
+end)
+btn:SetScript("OnEnter", function(self)
+  GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+  GameTooltip:AddLine("Claude Context")
+  GameTooltip:AddLine("Left-click: save for Claude (reloads UI)", 1, 1, 1)
+  GameTooltip:AddLine("Right-click: show what's captured", 1, 1, 1)
+  GameTooltip:AddLine("Drag: move", 0.7, 0.7, 0.7)
+  GameTooltip:Show()
+end)
+btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+local loader = CreateFrame("Frame")
+loader:RegisterEvent("ADDON_LOADED")
+loader:SetScript("OnEvent", function(_, _, name)
+  if name ~= ADDON then return end
+  ClaudeContextSettings = ClaudeContextSettings or {}
+  if ClaudeContextSettings.hidden then btn:Hide() else btn:Show() end
+  place()
+end)
+
 SLASH_CLAUDECONTEXT1 = "/claude"
 SLASH_CLAUDECONTEXT2 = "/cc"
-SlashCmdList.CLAUDECONTEXT = function()
-  snapshot("manual")
-  local db = ClaudeContextDB
-  print(string.format("|cff4fd39aClaude Context|r: saved %d quests in log, %d completed, %d skills, %d factions, %d quest items. Type /reload to write it to disk.",
-    #db.quests, #db.completedQuestIDs, #db.skills, #db.reputation, #db.bagItems))
+SlashCmdList.CLAUDECONTEXT = function(msg)
+  msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  if msg == "sync" then
+    sync()
+  elseif msg == "button" then
+    ClaudeContextSettings.hidden = not ClaudeContextSettings.hidden
+    if ClaudeContextSettings.hidden then btn:Hide() else btn:Show() end
+  else
+    snapshot("manual")
+    print("|cff4fd39aClaude Context|r: saved " .. summary() .. ". Type /cc sync (or click the minimap button) to write it to disk.")
+  end
 end
