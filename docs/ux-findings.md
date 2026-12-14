@@ -4,6 +4,8 @@ Friction noticed while using Claude for WoW Forever questions during real play. 
 
 ## 2026-12-13 first real snapshot (level 54 mage, Windows PC)
 
+- **Travel step ticked before the player got there.** A "walk to <zone>" step later in the route was marked done because the player happened to be standing in that zone when the route loaded, so the tracker skipped ahead once the earlier steps finished. Fix: only check a step's `arrive` once it is the current step (or the player enters the zone after the previous step is done).
+- **Quests that need a far trip got buried.** Felbound Ancients needs a Darnassus round trip; the player preferred to keep questing. Fix: routes should hold far-off turn-ins in a "next city trip" list instead of a step.
 - **Arrow out of sync with the tracker.** The tracker said "walk to Moonglade" while the arrow pointed at Talonbranch Glade, a later step. Fixed in 0.6.1: the arrow follows the current step only.
 - **Routes were strictly one stop at a time.** Efficient questing overlaps objectives (kill mobs on the way to an NPC, do three kill/collect quests in one loop), but each step held one quest action. Fixed in 0.6.0 with area steps: several tasks per step with live objective progress in the tracker.
 - **Installed to the wrong machine.** The chat was linked to the Mac while the player was on the PC. Fix: the setup skill should confirm which computer the player is on before installing.
