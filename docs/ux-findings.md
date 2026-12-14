@@ -4,6 +4,7 @@ Friction noticed while using Claude for WoW Forever questions during real play. 
 
 ## 2026-12-13 first real snapshot (level 54 mage, Windows PC)
 
+- **Routes included quests above the player's level and turn-ins with no known NPC.** The player (55) was sent at level-58/59 quests and told to "check quest text" for most hand-ins. Fix: the route builder should read each quest's level from the snapshot, drop or flag anything 3+ levels up, and look up every turn-in NPC before adding the step; quests whose turn-in is in another zone go on a trip list, not in the current loop.
 - **One unfinishable task froze the tracker.** A step held a turn-in whose NPC turned out to be in another zone, so the tracker sat on that step while the player finished later steps. Fix: don't put a task in a step until its turn-in location is known, and let the tracker move past a step whose remaining tasks are all for other zones.
 - **Travel step ticked before the player got there.** A "walk to <zone>" step later in the route was marked done because the player happened to be standing in that zone when the route loaded, so the tracker skipped ahead once the earlier steps finished. Fix: only check a step's `arrive` once it is the current step (or the player enters the zone after the previous step is done).
 - **Quests that need a far trip got buried.** Felbound Ancients needs a Darnassus round trip; the player preferred to keep questing. Fix: routes should hold far-off turn-ins in a "next city trip" list instead of a step.
